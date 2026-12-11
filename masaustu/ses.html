@@ -1,0 +1,27 @@
+<!doctype html>
+<!-- backend/panel.html sesliUyariCal() ile aynı çağrı: lang=tr-TR, rate=0.95, 1 sn gecikme. -->
+<html lang="tr">
+<head><meta charset="utf-8"><title>Rampa sesli uyarı</title></head>
+<body>
+<script>
+    const metin = decodeURIComponent(location.hash.slice(1));
+    if (metin && 'speechSynthesis' in window) {
+        speechSynthesis.cancel();
+        const konusma = new SpeechSynthesisUtterance(metin);
+        konusma.lang = 'tr-TR';
+        konusma.rate = 0.95;
+
+        let konusuldu = false;
+        function konus() {
+            if (konusuldu) return;
+            konusuldu = true;
+            speechSynthesis.speak(konusma);
+        }
+        // Sitede sesler yüklü olduğu için doğrudan 1 sn beklenir. Gizli Edge
+        // penceresinde ses listesi gecikebildiğinden sesler hazır olunca konuşur.
+        speechSynthesis.onvoiceschanged = () => setTimeout(konus, 1000);
+        setTimeout(konus, 2500);
+    }
+</script>
+</body>
+</html>
