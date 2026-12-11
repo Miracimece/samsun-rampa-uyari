@@ -1,0 +1,59 @@
+﻿# Python / ortam
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.venv/
+venv/
+env/
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Ortam ve gizli ayarlar
+.env
+.env.*
+*.env
+*.pem
+*.key
+*.pfx
+*.p12
+secrets*.json
+
+# Yerel loglar ve çalışma çıktıları
+logs/
+*.log
+backend/logs/
+
+# YOLO / eğitim çıktıları (büyük, yeniden üretilebilir)
+runs/
+yolo/runs/
+*.cache
+
+# Kullanılmayan / yedek model ağırlıkları
+best_eski.pt
+yolo11n.pt
+yolo/best_v2.pt
+yolo/best_cok_sinif.pt
+
+# Yerel test medyası
+videos/
+
+# OpenCode / yerel araç izleri
+.opencode/
+
+# Geçici dosyalar
+*.tmp
+*.bak
+*.swp
+nul
