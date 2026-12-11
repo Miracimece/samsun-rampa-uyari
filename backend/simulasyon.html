@@ -1,0 +1,1235 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simülasyon Merkezi — Samsun Ulaşım</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
+    <style>
+        :root {
+            --bg-body: #f4f6fa;
+            --bg-surface: #ffffff;
+            --bg-subtle: #f8fafc;
+            --border-color: #e2e8f0;
+            --border-hover: #cbd5e1;
+
+            --text-heading: #0f172a;
+            --text-body: #334155;
+            --text-muted: #64748b;
+            --text-faint: #94a3b8;
+
+            --primary: #0284c7;
+            --primary-hover: #0369a1;
+            --primary-light: #e0f2fe;
+
+            --success: #059669;
+            --success-light: #ecfdf5;
+            --success-border: #a7f3d0;
+
+            --danger: #dc2626;
+            --danger-light: #fef2f2;
+            --danger-border: #fecaca;
+
+            --warning: #d97706;
+            --warning-light: #fffbeb;
+            --warning-border: #fde68a;
+
+            --sim: #6d28d9;
+            --sim-hover: #5b21b6;
+            --sim-light: #ede9fe;
+            --sim-border: #ddd6fe;
+
+            --shadow-sm: 0 1px 2px 0 rgba(15, 23, 42, 0.05);
+            --shadow-md: 0 4px 6px -1px rgba(15, 23, 42, 0.06), 0 2px 4px -2px rgba(15, 23, 42, 0.04);
+            --shadow-lg: 0 10px 15px -3px rgba(15, 23, 42, 0.08), 0 4px 6px -4px rgba(15, 23, 42, 0.03);
+
+            --radius-sm: 8px;
+            --radius-md: 12px;
+            --radius-lg: 16px;
+            --radius-full: 9999px;
+            --transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        [data-theme="dark"] {
+            --bg-body: #0b1120;
+            --bg-surface: #1e293b;
+            --bg-subtle: #0f172a;
+            --border-color: #334155;
+            --border-hover: #475569;
+
+            --text-heading: #f8fafc;
+            --text-body: #cbd5e1;
+            --text-muted: #94a3b8;
+            --text-faint: #64748b;
+
+            --primary: #38bdf8;
+            --primary-hover: #7dd3fc;
+            --primary-light: rgba(56, 189, 248, 0.15);
+
+            --success: #34d399;
+            --success-light: rgba(52, 211, 153, 0.15);
+            --success-border: rgba(52, 211, 153, 0.3);
+
+            --danger: #f87171;
+            --danger-light: rgba(248, 113, 113, 0.15);
+            --danger-border: rgba(248, 113, 113, 0.3);
+
+            --warning: #fbbf24;
+            --warning-light: rgba(251, 191, 36, 0.14);
+            --warning-border: rgba(251, 191, 36, 0.32);
+
+            --sim: #c4b5fd;
+            --sim-hover: #ddd6fe;
+            --sim-light: rgba(196, 181, 253, 0.16);
+            --sim-border: rgba(196, 181, 253, 0.35);
+
+            --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.3);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.4);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.5);
+        }
+
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        [hidden] { display: none !important; }
+        body {
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: var(--bg-body);
+            color: var(--text-body);
+            min-height: 100vh;
+            line-height: 1.5;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+
+        /* ---------------- navbar ---------------- */
+        .navbar {
+            background-color: var(--bg-surface);
+            border-bottom: 1px solid var(--border-color);
+            position: sticky; top: 0; z-index: 50;
+            box-shadow: var(--shadow-sm);
+        }
+        .navbar-inner {
+            max-width: 1360px;
+            margin: 0 auto;
+            padding: 0 24px;
+            height: 70px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+        }
+        .brand-group { display: flex; align-items: center; gap: 14px; min-width: 0; }
+        .brand-avatar {
+            width: 44px; height: 44px; border-radius: var(--radius-md);
+            background: linear-gradient(135deg, var(--sim) 0%, #4c1d95 100%);
+            display: flex; align-items: center; justify-content: center;
+            color: #ffffff; flex-shrink: 0;
+            box-shadow: 0 4px 10px rgba(109, 40, 217, 0.28);
+        }
+        .brand-avatar .material-icons-round { font-size: 24px; }
+        .brand-info h1 {
+            font-size: 1.12rem; font-weight: 800; color: var(--text-heading);
+            letter-spacing: -0.3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .brand-info p { font-size: 0.76rem; color: var(--text-muted); font-weight: 500; }
+        .nav-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+        .btn-nav {
+            background: var(--bg-subtle);
+            border: 1px solid var(--border-color);
+            color: var(--text-muted);
+            padding: 8px 13px;
+            border-radius: var(--radius-md);
+            font-size: 0.8rem;
+            font-weight: 700;
+            text-decoration: none;
+            display: inline-flex; align-items: center; gap: 6px;
+            transition: var(--transition);
+            white-space: nowrap;
+        }
+        .btn-nav:hover { color: var(--text-heading); border-color: var(--border-hover); }
+        .btn-nav.aktif { background: var(--sim-light); color: var(--sim); border-color: var(--sim-border); }
+        .btn-theme {
+            background: var(--bg-subtle); border: 1px solid var(--border-color);
+            color: var(--text-muted); width: 38px; height: 38px; border-radius: var(--radius-md);
+            display: inline-flex; align-items: center; justify-content: center;
+            cursor: pointer; transition: var(--transition);
+        }
+        .btn-theme:hover { color: var(--text-heading); border-color: var(--border-hover); }
+        .baglanti-durumu {
+            font-size: 0.72rem; font-weight: 700; padding: 5px 11px;
+            border-radius: var(--radius-full); background: var(--bg-subtle);
+            color: var(--text-muted); border: 1px solid var(--border-color); white-space: nowrap;
+        }
+        .baglanti-durumu.canli {
+            background: var(--success-light); color: var(--success); border-color: var(--success-border);
+        }
+        .baglanti-durumu.hata {
+            background: var(--danger-light); color: var(--danger); border-color: var(--danger-border);
+        }
+
+        /* ---------------- layout ---------------- */
+        .main-content { max-width: 1360px; margin: 0 auto; padding: 26px 24px 52px; }
+
+        .sim-banner {
+            display: flex; align-items: center; gap: 18px;
+            background: linear-gradient(120deg, var(--sim-light), var(--bg-surface) 70%);
+            border: 1px solid var(--sim-border);
+            border-radius: var(--radius-lg);
+            padding: 22px 26px;
+            margin-bottom: 22px;
+            box-shadow: var(--shadow-sm);
+        }
+        .sim-banner-icon {
+            width: 52px; height: 52px; border-radius: var(--radius-md);
+            background: var(--sim); color: #ffffff;
+            display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+            box-shadow: 0 6px 16px rgba(109, 40, 217, 0.28);
+        }
+        .sim-banner-icon .material-icons-round { font-size: 28px; }
+        .sim-banner h2 { font-size: 1.2rem; font-weight: 800; color: var(--text-heading); letter-spacing: -0.3px; }
+        .sim-banner p { font-size: 0.86rem; color: var(--text-body); margin-top: 4px; max-width: 900px; }
+        .sim-banner p strong { color: var(--sim); }
+        .sim-chip {
+            margin-left: auto; flex-shrink: 0;
+            background: var(--sim); color: #ffffff;
+            font-size: 0.72rem; font-weight: 800; letter-spacing: 1px;
+            padding: 7px 13px; border-radius: var(--radius-full); white-space: nowrap;
+        }
+
+        /* ---------------- metrics ---------------- */
+        .metrics-grid {
+            display: grid; grid-template-columns: repeat(5, 1fr);
+            gap: 14px; margin-bottom: 22px;
+        }
+        .metric-card {
+            background: var(--bg-surface); border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg); padding: 16px 18px; box-shadow: var(--shadow-sm);
+        }
+        .metric-title {
+            display: flex; align-items: center; justify-content: space-between;
+            font-size: 0.73rem; font-weight: 700; color: var(--text-muted);
+            text-transform: uppercase; letter-spacing: 0.5px;
+        }
+        .metric-title .material-icons-round { font-size: 18px; }
+        .metric-val {
+            font-size: 1.7rem; font-weight: 800; color: var(--text-heading);
+            letter-spacing: -0.5px; line-height: 1.2; margin-top: 6px;
+            font-variant-numeric: tabular-nums;
+        }
+        .metric-sub { font-size: 0.72rem; color: var(--text-faint); margin-top: 2px; }
+        .m-sim { color: var(--sim); }
+        .m-success { color: var(--success); }
+        .m-danger { color: var(--danger); }
+        .m-warning { color: var(--warning); }
+
+        /* ---------------- grid ---------------- */
+        .sim-grid { display: grid; grid-template-columns: 360px 1fr; gap: 22px; margin-bottom: 22px; align-items: start; }
+
+        .panel-card {
+            background: var(--bg-surface); border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg); box-shadow: var(--shadow-sm);
+            overflow: hidden;
+        }
+        .panel-header {
+            padding: 15px 20px; border-bottom: 1px solid var(--border-color);
+            background: var(--bg-subtle);
+            display: flex; align-items: center; justify-content: space-between; gap: 12px;
+        }
+        .panel-header-title {
+            font-size: 0.94rem; font-weight: 700; color: var(--text-heading);
+            display: flex; align-items: center; gap: 8px;
+        }
+        .panel-header-title .material-icons-round { font-size: 20px; color: var(--sim); }
+        .panel-tag {
+            font-size: 0.7rem; font-weight: 800; padding: 4px 10px;
+            border-radius: var(--radius-full); background: var(--sim-light);
+            color: var(--sim); letter-spacing: 0.3px; white-space: nowrap;
+        }
+        .panel-body { padding: 20px; }
+
+        /* ---------------- form ---------------- */
+        .form-row { margin-bottom: 15px; }
+        .form-label {
+            display: block; font-size: 0.79rem; font-weight: 700;
+            color: var(--text-heading); margin-bottom: 6px;
+        }
+        .form-label span { color: var(--text-muted); font-weight: 500; font-size: 0.72rem; }
+        .form-control {
+            width: 100%; padding: 10px 13px; background: var(--bg-subtle);
+            border: 1px solid var(--border-color); border-radius: var(--radius-sm);
+            color: var(--text-heading); font-family: inherit; font-size: 0.87rem;
+            transition: var(--transition); outline: none;
+        }
+        .form-control:focus {
+            background: var(--bg-surface); border-color: var(--sim);
+            box-shadow: 0 0 0 3px var(--sim-light);
+        }
+        select.form-control { cursor: pointer; }
+        .mono { font-family: 'JetBrains Mono', monospace; }
+        .anahtar-satir { display: flex; gap: 8px; }
+        .anahtar-satir .form-control { font-size: 0.72rem; }
+        .btn-mini {
+            border: 1px solid var(--border-color); background: var(--bg-surface);
+            color: var(--text-muted); border-radius: var(--radius-sm);
+            width: 40px; flex-shrink: 0; cursor: pointer; display: inline-flex;
+            align-items: center; justify-content: center; transition: var(--transition);
+        }
+        .btn-mini:hover { color: var(--sim); border-color: var(--sim-border); }
+        .btn-mini .material-icons-round { font-size: 18px; }
+        .btn-birincil {
+            width: 100%; padding: 13px; border: none; border-radius: var(--radius-sm);
+            background: linear-gradient(135deg, var(--sim) 0%, #4c1d95 100%);
+            color: #ffffff; font-family: inherit; font-size: 0.92rem; font-weight: 800;
+            cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+            gap: 8px; box-shadow: 0 4px 12px rgba(109, 40, 217, 0.26);
+            transition: var(--transition);
+        }
+        .btn-birincil:hover:not(:disabled) { filter: brightness(1.08); transform: translateY(-1px); }
+        .btn-birincil:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+        .form-feedback { margin-top: 11px; font-size: 0.8rem; font-weight: 600; min-height: 18px; }
+        .form-ipucu {
+            margin-top: 12px; padding: 11px 13px; border-radius: var(--radius-sm);
+            background: var(--bg-subtle); border: 1px dashed var(--border-color);
+            font-size: 0.76rem; color: var(--text-muted); line-height: 1.55;
+        }
+        .form-ipucu strong { color: var(--text-heading); }
+
+        /* ---------------- monitor ---------------- */
+        .monitor-card { min-height: 420px; }
+        .bos-durum {
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            gap: 10px; text-align: center; padding: 54px 20px; color: var(--text-muted);
+        }
+        .bos-durum .material-icons-round { font-size: 44px; color: var(--text-faint); }
+        .bos-durum strong { color: var(--text-heading); font-size: 1rem; }
+        .bos-durum p { font-size: 0.84rem; max-width: 420px; }
+
+        .oturum-ust {
+            display: flex; align-items: flex-start; justify-content: space-between;
+            gap: 14px; margin-bottom: 18px;
+        }
+        .oturum-kod { font-family: 'JetBrains Mono', monospace; font-size: 0.78rem; color: var(--text-muted); }
+        .oturum-alt { font-size: 0.95rem; font-weight: 800; color: var(--text-heading); margin-top: 3px; }
+        .oturum-durum {
+            font-size: 0.78rem; font-weight: 800; padding: 7px 13px;
+            border-radius: var(--radius-full); background: var(--bg-subtle);
+            border: 1px solid var(--border-color); color: var(--text-muted); white-space: nowrap;
+        }
+        .oturum-durum.bekliyor { background: var(--warning-light); color: var(--warning); border-color: var(--warning-border); }
+        .oturum-durum.calisiyor { background: var(--sim-light); color: var(--sim); border-color: var(--sim-border); }
+        .oturum-durum.basarili { background: var(--success-light); color: var(--success); border-color: var(--success-border); }
+        .oturum-durum.iptal { background: var(--danger-light); color: var(--danger); border-color: var(--danger-border); }
+
+        /* stepper */
+        .stepper {
+            display: flex; align-items: flex-start; gap: 0;
+            overflow-x: auto; padding: 4px 2px 10px; margin-bottom: 16px;
+            scrollbar-width: thin;
+        }
+        .adim { display: flex; flex-direction: column; align-items: center; min-width: 78px; position: relative; flex: 1; }
+        .adim::before {
+            content: ''; position: absolute; top: 14px; left: -50%; width: 100%;
+            height: 2px; background: var(--border-color); z-index: 0;
+        }
+        .adim:first-child::before { display: none; }
+        .adim.done::before, .adim.current::before { background: var(--sim); }
+        .adim .nokta {
+            width: 30px; height: 30px; border-radius: 50%; z-index: 1;
+            display: flex; align-items: center; justify-content: center;
+            background: var(--bg-surface); border: 2px solid var(--border-color);
+            color: var(--text-faint); font-size: 0.72rem; font-weight: 800;
+            transition: var(--transition);
+        }
+        .adim .nokta .material-icons-round { font-size: 16px; }
+        .adim .etiket {
+            font-size: 0.67rem; font-weight: 700; color: var(--text-faint);
+            margin-top: 6px; text-align: center; line-height: 1.25; max-width: 74px;
+        }
+        .adim.done .nokta { background: var(--sim); border-color: var(--sim); color: #ffffff; }
+        .adim.done .etiket { color: var(--sim); }
+        .adim.current .nokta {
+            background: var(--bg-surface); border-color: var(--sim); color: var(--sim);
+            box-shadow: 0 0 0 4px var(--sim-light); animation: sim-pulse 1.4s ease-in-out infinite;
+        }
+        .adim.current .etiket { color: var(--sim); font-weight: 800; }
+        @keyframes sim-pulse {
+            0%, 100% { box-shadow: 0 0 0 3px var(--sim-light); }
+            50% { box-shadow: 0 0 0 7px var(--sim-light); }
+        }
+
+        /* ramp visual */
+        .rampa-panel {
+            background: var(--bg-subtle); border: 1px solid var(--border-color);
+            border-radius: var(--radius-md); padding: 14px 16px; margin-bottom: 16px;
+        }
+        .rampa-baslik {
+            display: flex; align-items: center; justify-content: space-between;
+            font-size: 0.74rem; font-weight: 700; color: var(--text-muted);
+            text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 10px;
+        }
+        .rampa-baslik span:last-child { color: var(--sim); text-transform: none; letter-spacing: 0; font-size: 0.78rem; }
+        .rampa-ray {
+            position: relative; height: 10px; border-radius: var(--radius-full);
+            background: var(--border-color); overflow: hidden;
+        }
+        .rampa-platform {
+            position: absolute; top: 0; left: 0; height: 100%; width: 8%;
+            border-radius: var(--radius-full);
+            background: linear-gradient(90deg, var(--sim), #a78bfa);
+            transition: width 0.6s ease;
+        }
+        .rampa-fazlar {
+            display: grid; grid-template-columns: repeat(4, 1fr);
+            gap: 6px; margin-top: 10px;
+        }
+        .rampa-faz {
+            font-size: 0.66rem; font-weight: 700; color: var(--text-faint);
+            text-align: center; padding: 5px 4px; border-radius: var(--radius-sm);
+            border: 1px solid transparent;
+        }
+        .rampa-faz.aktif { color: var(--sim); background: var(--sim-light); border-color: var(--sim-border); }
+        .rampa-faz.bitti { color: var(--success); }
+
+        /* detail grid */
+        .detay-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }
+        .detay {
+            background: var(--bg-subtle); border: 1px solid var(--border-color);
+            border-radius: var(--radius-sm); padding: 11px 12px;
+        }
+        .detay span { display: block; font-size: 0.66rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
+        .detay strong { display: block; font-size: 0.92rem; color: var(--text-heading); margin-top: 3px; }
+
+        .monitor-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+        .btn-ikincil {
+            padding: 10px 15px; border-radius: var(--radius-sm); font-family: inherit;
+            font-size: 0.82rem; font-weight: 700; cursor: pointer; text-decoration: none;
+            display: inline-flex; align-items: center; gap: 7px; transition: var(--transition);
+            border: 1px solid var(--border-color); background: var(--bg-surface); color: var(--text-body);
+        }
+        .btn-ikincil:hover { border-color: var(--border-hover); color: var(--text-heading); }
+        .btn-ikincil.acil { border-color: var(--sim-border); background: var(--sim-light); color: var(--sim); }
+        .btn-tehlike {
+            padding: 10px 15px; border-radius: var(--radius-sm); font-family: inherit;
+            font-size: 0.82rem; font-weight: 700; cursor: pointer;
+            display: inline-flex; align-items: center; gap: 7px; transition: var(--transition);
+            border: 1px solid var(--danger-border); background: var(--danger-light); color: var(--danger);
+        }
+        .btn-tehlike:hover:not(:disabled) { filter: brightness(1.05); }
+        .btn-tehlike:disabled { opacity: 0.45; cursor: not-allowed; }
+        .btn-ikincil .material-icons-round, .btn-tehlike .material-icons-round { font-size: 17px; }
+
+        .onay-notu {
+            padding: 11px 14px; border-radius: var(--radius-sm);
+            background: var(--warning-light); border: 1px solid var(--warning-border);
+            color: var(--warning); font-size: 0.8rem; font-weight: 600; margin-bottom: 16px;
+        }
+        .onay-notu.basarili { background: var(--success-light); border-color: var(--success-border); color: var(--success); }
+        .onay-notu.iptal { background: var(--danger-light); border-color: var(--danger-border); color: var(--danger); }
+
+        .olay-baslik {
+            font-size: 0.76rem; font-weight: 800; color: var(--text-muted);
+            text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 8px;
+        }
+        .olay-listesi {
+            list-style: none; max-height: 230px; overflow-y: auto;
+            border: 1px solid var(--border-color); border-radius: var(--radius-sm);
+            background: var(--bg-subtle);
+        }
+        .olay-listesi li {
+            display: flex; align-items: flex-start; gap: 10px;
+            padding: 9px 12px; border-bottom: 1px solid var(--border-color);
+            font-size: 0.78rem;
+        }
+        .olay-listesi li:last-child { border-bottom: none; }
+        .olay-saat { font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; color: var(--text-faint); white-space: nowrap; padding-top: 1px; }
+        .olay-metin { color: var(--text-body); }
+        .olay-metin strong { color: var(--text-heading); }
+        .olay-metin small { display: block; color: var(--text-muted); font-size: 0.72rem; margin-top: 1px; }
+        .olay-bos { padding: 18px; text-align: center; color: var(--text-muted); font-size: 0.8rem; }
+
+        /* ---------------- history ---------------- */
+        .table-responsive { overflow-x: auto; }
+        table.modern-table { width: 100%; border-collapse: collapse; text-align: left; }
+        table.modern-table th {
+            padding: 11px 15px; font-size: 0.72rem; font-weight: 700;
+            text-transform: uppercase; letter-spacing: 0.6px; color: var(--text-muted);
+            background: var(--bg-subtle); border-bottom: 1px solid var(--border-color);
+            white-space: nowrap;
+        }
+        table.modern-table td {
+            padding: 12px 15px; font-size: 0.84rem;
+            border-bottom: 1px solid var(--border-color); vertical-align: middle;
+        }
+        table.modern-table tr:hover td { background: var(--bg-subtle); }
+        table.modern-table tr.secili td { background: var(--sim-light); }
+        .sim-id { font-family: 'JetBrains Mono', monospace; font-size: 0.78rem; color: var(--text-muted); }
+        .plaka-badge {
+            font-family: 'JetBrains Mono', monospace; font-size: 0.78rem; font-weight: 700;
+            color: var(--sim); background: var(--sim-light); padding: 3px 8px;
+            border-radius: var(--radius-sm); display: inline-block; white-space: nowrap;
+        }
+        .durum-rozet {
+            display: inline-flex; align-items: center; gap: 4px;
+            padding: 3px 9px; border-radius: var(--radius-full);
+            font-size: 0.7rem; font-weight: 800; white-space: nowrap;
+            background: var(--bg-subtle); color: var(--text-muted); border: 1px solid var(--border-color);
+        }
+        .durum-rozet.basarili { background: var(--success-light); color: var(--success); border-color: var(--success-border); }
+        .durum-rozet.bekliyor { background: var(--warning-light); color: var(--warning); border-color: var(--warning-border); }
+        .durum-rozet.calisiyor { background: var(--sim-light); color: var(--sim); border-color: var(--sim-border); }
+        .durum-rozet.iptal { background: var(--danger-light); color: var(--danger); border-color: var(--danger-border); }
+        .mini-btn {
+            border: 1px solid var(--border-color); background: var(--bg-surface);
+            color: var(--text-muted); padding: 5px 10px; border-radius: var(--radius-sm);
+            font-family: inherit; font-size: 0.72rem; font-weight: 700; cursor: pointer;
+            transition: var(--transition); white-space: nowrap;
+        }
+        .mini-btn:hover { color: var(--sim); border-color: var(--sim-border); }
+        .mini-btn.birincil { background: var(--sim); border-color: var(--sim); color: #ffffff; }
+
+        .tablo-bos { text-align: center; padding: 34px !important; color: var(--text-muted); }
+
+        /* ---------------- toast ---------------- */
+        .toast-area {
+            position: fixed; top: 84px; right: 24px; z-index: 100;
+            display: flex; flex-direction: column; gap: 10px;
+        }
+        .toast-box {
+            background: var(--bg-surface); border: 1px solid var(--border-color);
+            border-radius: var(--radius-md); padding: 13px 16px; box-shadow: var(--shadow-lg);
+            display: flex; align-items: center; gap: 11px; min-width: 300px; max-width: 410px;
+            animation: slide-in 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        @keyframes slide-in {
+            from { opacity: 0; transform: translateY(-10px) scale(0.97); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .toast-box.gidiyor { opacity: 0; transform: translateX(30px); transition: 0.3s ease; }
+        .toast-icon {
+            width: 32px; height: 32px; border-radius: var(--radius-sm);
+            display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+        }
+        .toast-icon.success { background: var(--success-light); color: var(--success); }
+        .toast-icon.danger { background: var(--danger-light); color: var(--danger); }
+        .toast-icon.info { background: var(--sim-light); color: var(--sim); }
+        .toast-text h4 { font-size: 0.82rem; font-weight: 700; color: var(--text-heading); }
+        .toast-text p { font-size: 0.75rem; color: var(--text-muted); }
+
+        /* ---------------- responsive ---------------- */
+        @media (max-width: 1100px) {
+            .metrics-grid { grid-template-columns: repeat(3, 1fr); }
+            .sim-grid { grid-template-columns: 1fr; }
+        }
+        @media (max-width: 720px) {
+            .navbar-inner { height: auto; padding: 12px 16px; flex-wrap: wrap; }
+            .nav-actions { justify-content: flex-start; }
+            .main-content { padding: 18px 16px 40px; }
+            .sim-banner { flex-wrap: wrap; }
+            .sim-chip { margin-left: 0; }
+            .metrics-grid { grid-template-columns: repeat(2, 1fr); }
+            .detay-grid { grid-template-columns: repeat(2, 1fr); }
+            .stepper { padding-bottom: 14px; }
+        }
+        @media (max-width: 480px) {
+            .metrics-grid { grid-template-columns: 1fr; }
+            .detay-grid { grid-template-columns: 1fr; }
+            .brand-info h1 { font-size: 0.98rem; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation: none !important; transition: none !important; }
+        }
+    </style>
+</head>
+<body>
+    <header class="navbar">
+        <div class="navbar-inner">
+            <div class="brand-group">
+                <div class="brand-avatar"><span class="material-icons-round">science</span></div>
+                <div class="brand-info">
+                    <h1>Simülasyon Merkezi</h1>
+                    <p>Samsun Ulaşım — Yazılımsal Rampa Senaryoları</p>
+                </div>
+            </div>
+            <div class="nav-actions">
+                <span class="baglanti-durumu" id="baglantiDurumu">CANLI: BEKLİYOR</span>
+                <button class="btn-theme" id="btnThemeToggle" title="Tema değiştir" onclick="temaDegistir()">
+                    <span class="material-icons-round" id="themeIcon">dark_mode</span>
+                </button>
+                <a href="/" class="btn-nav"><span class="material-icons-round" style="font-size:16px;">dashboard</span>Panel</a>
+                <a href="/sofor" class="btn-nav"><span class="material-icons-round" style="font-size:16px;">accessible_forward</span>Şoför</a>
+                <a href="/rapor" class="btn-nav"><span class="material-icons-round" style="font-size:16px;">bar_chart</span>Raporlar</a>
+                <a href="/docs" target="_blank" class="btn-nav"><span class="material-icons-round" style="font-size:16px;">api</span>API</a>
+            </div>
+        </div>
+    </header>
+
+    <div class="toast-area" id="toastArea"></div>
+
+    <main class="main-content">
+        <section class="sim-banner">
+            <div class="sim-banner-icon"><span class="material-icons-round">science</span></div>
+            <div>
+                <h2>Yazılımsal Simülasyon Merkezi</h2>
+                <p>
+                    Bu merkez gerçek kamera, YOLO çıkarımı veya fiziksel rampa donanımı kullanmaz.
+                    Üretilen kayıtlar <strong>TespitLoglari.Kaynak = 2</strong> ile işaretlenir ve raporlarda
+                    gerçek tespitlerden ayrı filtrelenir. Onay her zaman <strong>/sofor</strong> ekranından verilir.
+                </p>
+            </div>
+            <span class="sim-chip">SİMÜLASYON</span>
+        </section>
+
+        <section class="metrics-grid" id="istatistikKartlari" aria-live="polite">
+            <div class="metric-card"><div class="metric-title"><span>Toplam</span><span class="material-icons-round m-sim">science</span></div><div class="metric-val" id="statToplam">—</div><div class="metric-sub">Simülasyon oturumu</div></div>
+            <div class="metric-card"><div class="metric-title"><span>Onaylanan</span><span class="material-icons-round m-success">check_circle</span></div><div class="metric-val" id="statOnay">—</div><div class="metric-sub">Tamamlanan faz</div></div>
+            <div class="metric-card"><div class="metric-title"><span>Reddedilen</span><span class="material-icons-round m-danger">block</span></div><div class="metric-val" id="statRed">—</div><div class="metric-sub">Şoför reddi</div></div>
+            <div class="metric-card"><div class="metric-title"><span>Zaman Aşımı</span><span class="material-icons-round m-warning">timer_off</span></div><div class="metric-val" id="statTimeout">—</div><div class="metric-sub">Onaysız kapanan</div></div>
+            <div class="metric-card"><div class="metric-title"><span>İptal</span><span class="material-icons-round m-danger">cancel</span></div><div class="metric-val" id="statIptal">—</div><div class="metric-sub">Operatör iptali</div></div>
+        </section>
+
+        <div class="sim-grid">
+            <!-- Yeni simülasyon -->
+            <section class="panel-card">
+                <div class="panel-header">
+                    <div class="panel-header-title"><span class="material-icons-round">play_circle</span>Yeni Simülasyon</div>
+                    <span class="panel-tag">SENARYO</span>
+                </div>
+                <div class="panel-body">
+                    <form id="baslatFormu" onsubmit="simulasyonBaslat(event)">
+                        <div class="form-row">
+                            <label class="form-label" for="selectSenaryo">Senaryo</label>
+                            <select id="selectSenaryo" class="form-control" onchange="senaryoUygula()" required>
+                                <option value="">Senaryolar yükleniyor...</option>
+                            </select>
+                        </div>
+                        <div class="form-row">
+                            <label class="form-label" for="selectDurak">Hedef Durak</label>
+                            <select id="selectDurak" class="form-control" required>
+                                <option value="">Duraklar yükleniyor...</option>
+                            </select>
+                        </div>
+                        <div class="form-row">
+                            <label class="form-label" for="selectOtobus">Araç <span>(plaka + hat)</span></label>
+                            <select id="selectOtobus" class="form-control" required>
+                                <option value="">Araçlar yükleniyor...</option>
+                            </select>
+                        </div>
+                        <div class="form-row">
+                            <label class="form-label" for="inputGuven">Güven Skoru <span>(0.50 – 1.00)</span></label>
+                            <input type="number" id="inputGuven" class="form-control" min="0.50" max="1.00" step="0.01" value="0.92" required>
+                        </div>
+                        <div class="form-row">
+                            <label class="form-label" for="inputAnahtar">Idempotency Anahtarı <span>(tekrar koruması)</span></label>
+                            <div class="anahtar-satir">
+                                <input type="text" id="inputAnahtar" class="form-control mono" readonly>
+                                <button type="button" class="btn-mini" title="Yeni anahtar üret" onclick="anahtarUret()">
+                                    <span class="material-icons-round">refresh</span>
+                                </button>
+                            </div>
+                        </div>
+                        <button type="submit" class="btn-birincil" id="btnBaslat">
+                            <span class="material-icons-round" style="font-size:19px;">rocket_launch</span>
+                            <span>Simülasyonu Başlat</span>
+                        </button>
+                        <div class="form-feedback" id="formGeriBildirim" role="status"></div>
+                    </form>
+                    <div class="form-ipucu">
+                        Başlattıktan sonra talep <strong>/sofor</strong> ekranında görünür. Şoför onayı gelmeden
+                        sanal rampa açılmaz; 60 saniye içinde yanıt gelmezse oturum <strong>TIMEOUT</strong> olur.
+                    </div>
+                </div>
+            </section>
+
+            <!-- Canlı oturum -->
+            <section class="panel-card monitor-card">
+                <div class="panel-header">
+                    <div class="panel-header-title"><span class="material-icons-round">monitor_heart</span>Canlı Oturum</div>
+                    <span class="panel-tag" id="monitorTag">BEKLEMEDE</span>
+                </div>
+                <div class="panel-body">
+                    <div class="bos-durum" id="monitorBos">
+                        <span class="material-icons-round">science</span>
+                        <strong>Henüz bir oturum seçilmedi</strong>
+                        <p>Soldaki formdan yeni bir simülasyon başlatın veya aşağıdaki geçmişten bir oturum seçin.</p>
+                    </div>
+
+                    <div id="monitorIcerik" hidden>
+                        <div class="oturum-ust">
+                            <div>
+                                <div class="oturum-kod" id="oturumKod">—</div>
+                                <div class="oturum-alt" id="oturumAlt">—</div>
+                            </div>
+                            <div class="oturum-durum" id="oturumDurum">—</div>
+                        </div>
+
+                        <div class="stepper" id="stepper" aria-label="Simülasyon durum adımları"></div>
+
+                        <div class="rampa-panel">
+                            <div class="rampa-baslik"><span>Sanal rampa (görsel temsil)</span><span id="rampaEtiket">—</span></div>
+                            <div class="rampa-ray"><div class="rampa-platform" id="rampaPlatform"></div></div>
+                            <div class="rampa-fazlar" id="rampaFazlar">
+                                <span class="rampa-faz" data-faz="RAMP_OPENING">Açılıyor</span>
+                                <span class="rampa-faz" data-faz="RAMP_OPEN">Açık</span>
+                                <span class="rampa-faz" data-faz="RAMP_CLOSING">Kapanıyor</span>
+                                <span class="rampa-faz" data-faz="COMPLETED">Tamamlandı</span>
+                            </div>
+                        </div>
+
+                        <div class="detay-grid">
+                            <div class="detay"><span>Durak</span><strong id="detayDurak">—</strong></div>
+                            <div class="detay"><span>Plaka</span><strong id="detayPlaka">—</strong></div>
+                            <div class="detay"><span>Güven</span><strong id="detayGuven">—</strong></div>
+                            <div class="detay"><span>Log ID</span><strong id="detayLog" class="mono">—</strong></div>
+                        </div>
+
+                        <div class="onay-notu" id="onayNotu" role="status">—</div>
+
+                        <div class="monitor-actions">
+                            <a href="/sofor" target="_blank" rel="noopener" class="btn-ikincil acil">
+                                <span class="material-icons-round">accessible_forward</span>Şoför onay ekranını aç
+                            </a>
+                            <button type="button" class="btn-tehlike" id="btnIptal" onclick="simulasyonIptal()">
+                                <span class="material-icons-round">stop_circle</span>Oturumu İptal Et
+                            </button>
+                        </div>
+
+                        <div class="olay-baslik">Olay Akışı</div>
+                        <ol class="olay-listesi" id="olayListesi" aria-live="polite">
+                            <li class="olay-bos">Olay bekleniyor...</li>
+                        </ol>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <!-- Geçmiş -->
+        <section class="panel-card">
+            <div class="panel-header">
+                <div class="panel-header-title"><span class="material-icons-round">history</span>Oturum Geçmişi</div>
+                <button type="button" class="mini-btn" id="btnYenile" onclick="gecmisiYukle()">
+                    <span class="material-icons-round" style="font-size:14px;vertical-align:-2px;">refresh</span> Yenile
+                </button>
+            </div>
+            <div class="table-responsive">
+                <table class="modern-table">
+                    <thead>
+                        <tr>
+                            <th>Oturum</th>
+                            <th>Durum</th>
+                            <th>Durak</th>
+                            <th>Plaka</th>
+                            <th>Güven</th>
+                            <th>Başlama</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="gecmisGovde">
+                        <tr><td colspan="7" class="tablo-bos">Geçmiş yükleniyor...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        'use strict';
+
+        // ------------------------------------------------------------ yardımcılar
+        const DURUM_METIN = {
+            CREATED: 'Hazırlanıyor',
+            DETECTING: 'Tespit işleniyor',
+            DETECTED: 'Tespit doğrulandı',
+            WAITING_DRIVER: 'Şoför onayı bekleniyor',
+            APPROVED: 'Onay alındı',
+            REJECTED: 'Şoför reddetti',
+            RAMP_OPENING: 'Rampa açılıyor (simülasyon)',
+            RAMP_OPEN: 'Rampa açık (simülasyon)',
+            RAMP_CLOSING: 'Rampa kapanıyor (simülasyon)',
+            COMPLETED: 'Tamamlandı',
+            TIMEOUT: 'Zaman aşımı',
+            CANCELLED: 'İptal edildi',
+            HATA: 'Hata'
+        };
+
+        const ANA_YOL = [
+            { kod: 'CREATED', ad: 'Oluşturuldu', ikon: 'add_circle' },
+            { kod: 'DETECTING', ad: 'Tespit', ikon: 'search' },
+            { kod: 'DETECTED', ad: 'Doğrulandı', ikon: 'verified' },
+            { kod: 'WAITING_DRIVER', ad: 'Şoför onayı', ikon: 'pan_tool' },
+            { kod: 'APPROVED', ad: 'Onaylandı', ikon: 'check' },
+            { kod: 'RAMP_OPENING', ad: 'Açılıyor', ikon: 'unfold_more' },
+            { kod: 'RAMP_OPEN', ad: 'Açık', ikon: 'accessible' },
+            { kod: 'RAMP_CLOSING', ad: 'Kapanıyor', ikon: 'unfold_less' },
+            { kod: 'COMPLETED', ad: 'Bitti', ikon: 'flag' }
+        ];
+
+        const TERMINAL = new Set(['COMPLETED', 'TIMEOUT', 'CANCELLED', 'HATA']);
+        let aktifDurum = null;
+        let aktifSSE = null;
+        let fallbackZamanlayici = null;
+        let senaryolar = [];
+
+        function htmlGuvenli(deger) {
+            return String(deger ?? '').replace(/[&<>"']/g, k => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            })[k]);
+        }
+
+        // API 0-1 ölçeği döndürür; eski/yüzde değerleri de güvenle göster.
+        function yuzdeMetni(deger) {
+            const sayi = Number(deger || 0);
+            return (sayi <= 1 ? sayi * 100 : sayi).toFixed(1);
+        }
+
+        function terminalMi(durum) { return TERMINAL.has(String(durum || '')); }
+
+        function durumSinifi(durum) {
+            if (durum === 'COMPLETED') return 'basarili';
+            if (durum === 'REJECTED' || durum === 'TIMEOUT' || durum === 'CANCELLED' || durum === 'HATA') return 'iptal';
+            if (durum === 'WAITING_DRIVER' || durum === 'CREATED' || durum === 'DETECTING' || durum === 'DETECTED') return 'bekliyor';
+            return 'calisiyor';
+        }
+
+        function bildirim(tip, baslik, aciklama) {
+            const alan = document.getElementById('toastArea');
+            const kutu = document.createElement('div');
+            kutu.className = 'toast-box';
+            const ikon = tip === 'success' ? 'check_circle' : tip === 'danger' ? 'error' : 'info';
+            kutu.innerHTML =
+                '<div class="toast-icon ' + tip + '"><span class="material-icons-round">' + ikon + '</span></div>' +
+                '<div class="toast-text"><h4>' + htmlGuvenli(baslik) + '</h4><p>' + htmlGuvenli(aciklama) + '</p></div>';
+            alan.appendChild(kutu);
+            setTimeout(() => {
+                kutu.classList.add('gidiyor');
+                setTimeout(() => kutu.remove(), 300);
+            }, 4600);
+        }
+
+        function temaDegistir() {
+            const yeni = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+            document.documentElement.setAttribute('data-theme', yeni);
+            localStorage.setItem('tercih_edilen_tema', yeni);
+            document.getElementById('themeIcon').textContent = yeni === 'dark' ? 'light_mode' : 'dark_mode';
+        }
+
+        (function temaBaslat() {
+            const kayitli = localStorage.getItem('tercih_edilen_tema') || 'light';
+            document.documentElement.setAttribute('data-theme', kayitli);
+            const ikon = document.getElementById('themeIcon');
+            if (ikon) ikon.textContent = kayitli === 'dark' ? 'light_mode' : 'dark_mode';
+        })();
+
+        function anahtarUret() {
+            const anahtar = (window.crypto && crypto.randomUUID)
+                ? crypto.randomUUID()
+                : 'sim-' + Date.now() + '-' + Math.random().toString(16).slice(2, 8);
+            document.getElementById('inputAnahtar').value = anahtar;
+        }
+
+        function baglantiEtiket(metin, tip) {
+            const etiket = document.getElementById('baglantiDurumu');
+            etiket.textContent = metin;
+            etiket.classList.remove('canli', 'hata');
+            if (tip) etiket.classList.add(tip);
+        }
+
+        // ------------------------------------------------------------ veri yükleme
+        async function istek(url, secenek) {
+            const res = await fetch(url, secenek);
+            let veri = null;
+            try { veri = await res.json(); } catch (_) { veri = null; }
+            if (!res.ok) {
+                const mesaj = (veri && (veri.detail || veri.mesaj)) || ('HTTP ' + res.status);
+                throw new Error(mesaj);
+            }
+            return veri;
+        }
+
+        async function istatistikleriYukle() {
+            try {
+                const v = await istek('/api/simulasyon/istatistikler');
+                document.getElementById('statToplam').textContent = v.toplam;
+                document.getElementById('statOnay').textContent = v.onaylanan;
+                document.getElementById('statRed').textContent = v.reddedilen;
+                document.getElementById('statTimeout').textContent = v.timeout;
+                document.getElementById('statIptal').textContent = v.iptal;
+            } catch (err) {
+                console.error('İstatistik yüklenemedi:', err);
+            }
+        }
+
+        async function metaYukle() {
+            try {
+                const [duraklar, otobusler, senaryoVeri] = await Promise.all([
+                    istek('/api/duraklar'),
+                    istek('/api/otobusler'),
+                    istek('/api/simulasyon/senaryolar')
+                ]);
+                senaryolar = senaryoVeri.senaryolar || [];
+
+                document.getElementById('selectSenaryo').innerHTML = senaryolar
+                    .map(s => '<option value="' + htmlGuvenli(s.Kod) + '">' + htmlGuvenli(s.Ad) + '</option>')
+                    .join('') || '<option value="">Senaryo yok</option>';
+
+                document.getElementById('selectDurak').innerHTML = duraklar
+                    .map(d => '<option value="' + d.DurakID + '">' + htmlGuvenli(d.DurakAdi) +
+                        (d.KonumIlce ? ' (' + htmlGuvenli(d.KonumIlce) + ')' : '') + '</option>')
+                    .join('');
+
+                document.getElementById('selectOtobus').innerHTML = otobusler
+                    .map(o => '<option value="' + o.OtobusID + '">' + htmlGuvenli(o.Plaka) +
+                        (o.HatKodu ? ' [' + htmlGuvenli(o.HatKodu) + ']' : '') + '</option>')
+                    .join('');
+
+                senaryoUygula();
+            } catch (err) {
+                console.error('Meta veri yüklenemedi:', err);
+                bildirim('danger', 'Veri yüklenemedi', err.message);
+            }
+        }
+
+        function senaryoUygula() {
+            const kod = document.getElementById('selectSenaryo').value;
+            const senaryo = senaryolar.find(s => s.Kod === kod);
+            if (!senaryo) return;
+            const durak = document.getElementById('selectDurak');
+            const otobus = document.getElementById('selectOtobus');
+            if (durak.querySelector('option[value="' + senaryo.DurakID + '"]')) durak.value = String(senaryo.DurakID);
+            if (otobus.querySelector('option[value="' + senaryo.OtobusID + '"]')) otobus.value = String(senaryo.OtobusID);
+            document.getElementById('inputGuven').value = Number(senaryo.GuvenSkoru).toFixed(2);
+        }
+
+        // ------------------------------------------------------------ başlatma
+        async function simulasyonBaslat(olay) {
+            olay.preventDefault();
+            const btn = document.getElementById('btnBaslat');
+            const fb = document.getElementById('formGeriBildirim');
+            btn.disabled = true;
+            btn.innerHTML = '<span class="material-icons-round" style="font-size:19px;">sync</span><span>Başlatılıyor...</span>';
+            fb.textContent = '';
+
+            const govde = {
+                SenaryoKodu: document.getElementById('selectSenaryo').value,
+                DurakID: Number(document.getElementById('selectDurak').value),
+                OtobusID: Number(document.getElementById('selectOtobus').value),
+                GuvenSkoru: Number(document.getElementById('inputGuven').value),
+                IdempotencyKey: document.getElementById('inputAnahtar').value || null
+            };
+
+            try {
+                const veri = await istek('/api/simulasyon/baslat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(govde)
+                });
+                fb.style.color = 'var(--success)';
+                fb.textContent = veri.Idempotent
+                    ? 'Aynı anahtar kullanıldı; mevcut oturum #' + veri.SimulasyonID + ' açıldı.'
+                    : 'Oturum #' + veri.SimulasyonID + ' başlatıldı. Onay /sofor ekranında bekleniyor.';
+                bildirim('info', 'Simülasyon başlatıldı', 'Log #' + veri.LogID + ' — onay için /sofor ekranına gidin.');
+                anahtarUret();
+                await aktifOturumuSec(veri.SimulasyonID);
+                await gecmisiYukle();
+                await istatistikleriYukle();
+            } catch (err) {
+                fb.style.color = 'var(--danger)';
+                fb.textContent = 'Hata: ' + err.message;
+                bildirim('danger', 'Başlatılamadı', err.message);
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<span class="material-icons-round" style="font-size:19px;">rocket_launch</span><span>Simülasyonu Başlat</span>';
+            }
+        }
+
+        // ------------------------------------------------------------ canlı oturum
+        async function aktifOturumuSec(simId) {
+            try {
+                const durum = await istek('/api/simulasyon/durum/' + simId);
+                aktifDurum = durum;
+                document.getElementById('monitorBos').hidden = true;
+                document.getElementById('monitorIcerik').hidden = false;
+                durumCiz(durum);
+                olayListesiCiz();
+                sseBaglan(simId);
+            } catch (err) {
+                bildirim('danger', 'Oturum açılamadı', err.message);
+            }
+        }
+
+        function sseBaglan(simId) {
+            sseKapat();
+            if (typeof EventSource === 'undefined') {
+                baglantiEtiket('CANLI: DESTEKLENMİYOR', 'hata');
+                fallbackBaslat(simId);
+                return;
+            }
+            baglantiEtiket('CANLI: BAĞLANIYOR');
+            const es = new EventSource('/api/simulasyon/olaylar/' + simId);
+            aktifSSE = es;
+            es.addEventListener('open', () => {
+                baglantiEtiket('CANLI: BAĞLI', 'canli');
+            });
+            es.addEventListener('simulasyon', (olay) => {
+                try {
+                    sseOlay(JSON.parse(olay.data));
+                } catch (err) {
+                    console.error('SSE olayı çözülemedi:', err);
+                }
+            });
+            es.onerror = () => {
+                baglantiEtiket('CANLI: YENİDEN BAĞLANIYOR', 'hata');
+                // EventSource kendisi yeniden bağlanır ve Last-Event-ID gönderir.
+                fallbackBaslat(simId);
+            };
+        }
+
+        function sseKapat() {
+            if (aktifSSE) { aktifSSE.close(); aktifSSE = null; }
+            if (fallbackZamanlayici) { clearInterval(fallbackZamanlayici); fallbackZamanlayici = null; }
+        }
+
+        function fallbackBaslat(simId) {
+            if (fallbackZamanlayici) clearInterval(fallbackZamanlayici);
+            fallbackZamanlayici = setInterval(async () => {
+                try {
+                    const durum = await istek('/api/simulasyon/durum/' + simId);
+                    aktifDurum = durum;
+                    durumCiz(durum);
+                    if (terminalMi(durum.Durum)) {
+                        clearInterval(fallbackZamanlayici);
+                        fallbackZamanlayici = null;
+                    }
+                } catch (err) {
+                    console.error('Durum yenilenemedi:', err);
+                }
+            }, 2000);
+        }
+
+        function sseOlay(olay) {
+            if (!aktifDurum || Number(olay.SimulasyonID) !== Number(aktifDurum.SimulasyonID)) return;
+            const yeni = olay.YeniDurum || olay.Durum;
+            if (!yeni) return;
+            if (yeni !== aktifDurum.Durum) {
+                aktifDurum.Durum = yeni;
+                aktifDurum.Aktif = !terminalMi(yeni);
+                aktifDurum.RampaDurumu = olay.RampaDurumu || aktifDurum.RampaDurumu;
+            }
+            if (!Array.isArray(aktifDurum.Gecisler)) aktifDurum.Gecisler = [];
+            if (!aktifDurum.Gecisler.some(g => Number(g.OlayID) === Number(olay.OlayID))) {
+                aktifDurum.Gecisler.push({
+                    OlayID: olay.OlayID,
+                    OlayTuru: olay.OlayTuru,
+                    OncekiDurum: olay.OncekiDurum,
+                    YeniDurum: olay.YeniDurum,
+                    Detay: olay.Aciklama,
+                    OlayZamani: olay.OlayZamani
+                });
+            }
+            durumCiz(aktifDurum);
+            olayListesiCiz();
+            if (terminalMi(yeni)) {
+                sseKapat();
+                baglantiEtiket('CANLI: OTURUM BİTTİ');
+                istatistikleriYukle();
+                gecmisiYukle();
+            }
+        }
+
+        function durumCiz(durum) {
+            const etiket = document.getElementById('oturumDurum');
+            etiket.textContent = DURUM_METIN[durum.Durum] || durum.Durum;
+            etiket.className = 'oturum-durum ' + durumSinifi(durum.Durum);
+
+            document.getElementById('monitorTag').textContent = durum.Aktif ? 'CANLI' : 'BİTTİ';
+            document.getElementById('oturumKod').textContent = '#' + durum.SimulasyonID + ' · ' + (durum.OturumKodu || '').slice(0, 8);
+            document.getElementById('oturumAlt').textContent = durum.SenaryoKodu || '—';
+            document.getElementById('detayDurak').textContent = durum.DurakAdi || '—';
+            document.getElementById('detayPlaka').textContent = durum.Plaka || '—';
+            document.getElementById('detayGuven').textContent = '%' + yuzdeMetni(durum.GuvenSkoru);
+            document.getElementById('detayLog').textContent = durum.LogID ? '#' + durum.LogID : '—';
+
+            stepperCiz(durum);
+            rampaCiz(durum);
+            onayNotuCiz(durum);
+
+            const iptalBtn = document.getElementById('btnIptal');
+            iptalBtn.disabled = !durum.Aktif;
+        }
+
+        function ulasilanIndeks(durum) {
+            let en = 0;
+            (durum.Gecisler || []).forEach(g => {
+                const i = ANA_YOL.findIndex(a => a.kod === g.YeniDurum);
+                if (i > en) en = i;
+            });
+            const mevcut = ANA_YOL.findIndex(a => a.kod === durum.Durum);
+            return Math.max(en, mevcut);
+        }
+
+        function stepperCiz(durum) {
+            const ulasilan = ulasilanIndeks(durum);
+            document.getElementById('stepper').innerHTML = ANA_YOL.map((adim, i) => {
+                let sinif = 'adim';
+                if (i < ulasilan) sinif += ' done';
+                else if (i === ulasilan) sinif += ' current';
+                const ikon = i < ulasilan ? 'check' : adim.ikon;
+                return '<div class="' + sinif + '">' +
+                    '<div class="nokta"><span class="material-icons-round">' + ikon + '</span></div>' +
+                    '<div class="etiket">' + adim.ad + '</div></div>';
+            }).join('');
+        }
+
+        function rampaCiz(durum) {
+            const platform = document.getElementById('rampaPlatform');
+            const fazlar = ['RAMP_OPENING', 'RAMP_OPEN', 'RAMP_CLOSING', 'COMPLETED'];
+            const indeks = fazlar.indexOf(durum.Durum);
+            const genislik = durum.Durum === 'RAMP_OPEN' ? 100 : durum.Durum === 'COMPLETED' ? 100
+                : indeks >= 0 ? 20 + indeks * 26 : 8;
+            platform.style.width = genislik + '%';
+            document.getElementById('rampaEtiket').textContent = durum.RampaDurumu || DURUM_METIN[durum.Durum] || '—';
+
+            document.querySelectorAll('#rampaFazlar .rampa-faz').forEach((el, i) => {
+                el.classList.remove('aktif', 'bitti');
+                if (indeks >= 0 && i < indeks) el.classList.add('bitti');
+                else if (indeks >= 0 && i === indeks) el.classList.add('aktif');
+            });
+        }
+
+        function onayNotuCiz(durum) {
+            const kutu = document.getElementById('onayNotu');
+            kutu.classList.remove('basarili', 'iptal');
+            const log = durum.LogID ? '#' + durum.LogID : '';
+            switch (durum.Durum) {
+                case 'WAITING_DRIVER':
+                    kutu.textContent = 'Şoför onayı bekleniyor: /sofor ekranında ' + log + ' numaralı talebi onaylayın veya reddedin.';
+                    break;
+                case 'APPROVED':
+                case 'RAMP_OPENING':
+                case 'RAMP_OPEN':
+                case 'RAMP_CLOSING':
+                    kutu.classList.add('basarili');
+                    kutu.textContent = 'Şoför onayı alındı. Sanal rampa fazları çalışıyor; fiziksel donanım hareket etmiyor.';
+                    break;
+                case 'COMPLETED':
+                    kutu.classList.add('basarili');
+                    kutu.textContent = 'Oturum tamamlandı. Fiziksel rampa kontrol edilmedi; kayıt simülasyon olarak saklandı.';
+                    break;
+                case 'REJECTED':
+                    kutu.classList.add('iptal');
+                    kutu.textContent = 'Şoför talebi reddetti. Sanal rampa açılmadı.';
+                    break;
+                case 'TIMEOUT':
+                    kutu.classList.add('iptal');
+                    kutu.textContent = 'Süre aşımı: 60 saniye içinde şoför onayı gelmedi; rampa açılmadı.';
+                    break;
+                case 'CANCELLED':
+                    kutu.classList.add('iptal');
+                    kutu.textContent = 'Oturum operatör tarafından iptal edildi; rampa açılmadı.';
+                    break;
+                case 'HATA':
+                    kutu.classList.add('iptal');
+                    kutu.textContent = 'Oturum hata ile kapandı; rampa açılmadı. Ayrıntı için olay akışına bakın.';
+                    break;
+                default:
+                    kutu.textContent = 'Tespit zinciri çalışıyor; şoför onayı henüz istenmedi.';
+            }
+        }
+
+        function olayAciklamasi(olay) {
+            if (olay.Aciklama) return olay.Aciklama;
+            if (olay.Detay) {
+                try {
+                    const d = JSON.parse(olay.Detay);
+                    return d.aciklama || d.mesaj || olay.Detay;
+                } catch (_) {
+                    return olay.Detay;
+                }
+            }
+            return null;
+        }
+
+        function olayListesiCiz() {
+            const liste = document.getElementById('olayListesi');
+            const gecisler = (aktifDurum && aktifDurum.Gecisler) ? aktifDurum.Gecisler.slice(-30).reverse() : [];
+            if (!gecisler.length) {
+                liste.innerHTML = '<li class="olay-bos">Olay bekleniyor...</li>';
+                return;
+            }
+            liste.innerHTML = gecisler.map(g => {
+                const saat = g.OlayZamani ? new Date(g.OlayZamani).toLocaleTimeString('tr-TR') : '—';
+                const aciklama = olayAciklamasi(g);
+                const baslik = (g.OncekiDurum || '—') + ' → ' + (g.YeniDurum || '—');
+                return '<li><span class="olay-saat">' + saat + '</span>' +
+                    '<span class="olay-metin"><strong>' + htmlGuvenli(g.OlayTuru || 'OLAY') + '</strong> · ' +
+                    htmlGuvenli(baslik) + (aciklama ? '<small>' + htmlGuvenli(aciklama) + '</small>' : '') +
+                    '</span></li>';
+            }).join('');
+        }
+
+        // ------------------------------------------------------------ iptal
+        async function simulasyonIptal() {
+            if (!aktifDurum) return;
+            const btn = document.getElementById('btnIptal');
+            btn.disabled = true;
+            try {
+                const v = await istek('/api/simulasyon/iptal/' + aktifDurum.SimulasyonID, { method: 'POST' });
+                bildirim('info', 'Oturum iptal edildi', v.mesaj || 'Rampa açılmadı.');
+                await aktifOturumuSec(aktifDurum.SimulasyonID);
+                await gecmisiYukle();
+                await istatistikleriYukle();
+            } catch (err) {
+                btn.disabled = false;
+                bildirim('danger', 'İptal edilemedi', err.message);
+            }
+        }
+
+        // ------------------------------------------------------------ geçmiş
+        async function gecmisiYukle() {
+            const govde = document.getElementById('gecmisGovde');
+            try {
+                const kayitlar = await istek('/api/simulasyon/gecmis?limit=30');
+                if (!Array.isArray(kayitlar) || kayitlar.length === 0) {
+                    govde.innerHTML = '<tr><td colspan="7" class="tablo-bos">Henüz simülasyon oturumu yok.</td></tr>';
+                    return;
+                }
+                const seciliId = aktifDurum ? Number(aktifDurum.SimulasyonID) : null;
+                govde.innerHTML = kayitlar.map(k => {
+                    const tarih = k.BaslamaZamani ? new Date(k.BaslamaZamani).toLocaleString('tr-TR', {
+                        day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'
+                    }) : '—';
+                    const guven = yuzdeMetni(k.GuvenSkoru);
+                    const sinif = durumSinifi(k.Durum);
+                    const secili = Number(k.SimulasyonID) === seciliId ? ' class="secili"' : '';
+                    return '<tr' + secili + '>' +
+                        '<td><span class="sim-id">#' + k.SimulasyonID + '</span></td>' +
+                        '<td><span class="durum-rozet ' + sinif + '">' + htmlGuvenli(DURUM_METIN[k.Durum] || k.Durum) + '</span></td>' +
+                        '<td>' + htmlGuvenli(k.DurakAdi || '—') + '</td>' +
+                        '<td><span class="plaka-badge">' + htmlGuvenli(k.Plaka || '—') + '</span></td>' +
+                        '<td>%' + guven + '</td>' +
+                        '<td style="color:var(--text-muted);font-size:0.78rem;">' + tarih + '</td>' +
+                        '<td><button type="button" class="mini-btn' + (k.Aktif ? ' birincil' : '') +
+                        '" onclick="aktifOturumuSec(' + k.SimulasyonID + ')">' +
+                        (k.Aktif ? 'Canlı izle' : 'İncele') + '</button></td></tr>';
+                }).join('');
+
+                // Sayfa yenilendiğinde açık oturumu otomatik seç.
+                if (!aktifDurum) {
+                    const acik = kayitlar.find(k => k.Aktif);
+                    if (acik) await aktifOturumuSec(acik.SimulasyonID);
+                }
+            } catch (err) {
+                govde.innerHTML = '<tr><td colspan="7" class="tablo-bos">Geçmiş yüklenemedi: ' +
+                    htmlGuvenli(err.message) + '</td></tr>';
+            }
+        }
+
+        // ------------------------------------------------------------ açılış
+        anahtarUret();
+        metaYukle();
+        istatistikleriYukle();
+        gecmisiYukle();
+        setInterval(istatistikleriYukle, 15000);
+    </script>
+</body>
+</html>

@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Şoför Rampa Onay Ekranı</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
+    <style>
+        :root {
+            --bg-body: #f4f6fa;
+            --bg-surface: #ffffff;
+            --bg-subtle: #f8fafc;
+            --bg-elevated: #ffffff;
+            --border-color: #e2e8f0;
+            --border-hover: #cbd5e1;
+
+            --text-heading: #0f172a;
+            --text-body: #334155;
+            --text-muted: #64748b;
+            --text-faint: #94a3b8;
+
+            --primary: #0284c7;
+            --primary-hover: #0369a1;
+            --primary-light: #e0f2fe;
+
+            --success: #059669;
+            --success-light: #ecfdf5;
+            --success-border: #a7f3d0;
+
+            --danger: #dc2626;
+            --danger-light: #fef2f2;
+            --danger-border: #fecaca;
+
+            --warning: #d97706;
+            --warning-light: #fffbeb;
+            --warning-border: #fde68a;
+
+            --sim: #7c3aed;
+            --sim-light: #f5f3ff;
+            --sim-border: #ddd6fe;
+
+            --shadow-sm: 0 1px 2px 0 rgba(15, 23, 42, 0.05);
+            --shadow-md: 0 4px 6px -1px rgba(15, 23, 42, 0.06), 0 2px 4px -2px rgba(15, 23, 42, 0.04);
+            --shadow-lg: 0 10px 15px -3px rgba(15, 23, 42, 0.08), 0 4px 6px -4px rgba(15, 23, 42, 0.03);
+
+            --radius-sm: 8px;
+            --radius-md: 12px;
+            --radius-lg: 16px;
+            --radius-full: 9999px;
+            --transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        [data-theme="dark"] {
+            --bg-body: #0b1120;
+            --bg-surface: #1e293b;
+            --bg-subtle: #0f172a;
+            --bg-elevated: #24324a;
+            --border-color: #334155;
+            --border-hover: #475569;
+
+            --text-heading: #f8fafc;
+            --text-body: #cbd5e1;
+            --text-muted: #94a3b8;
+            --text-faint: #64748b;
+
+            --primary: #38bdf8;
+            --primary-hover: #7dd3fc;
+            --primary-light: rgba(56, 189, 248, 0.15);
+
+            --success: #34d399;
+            --success-light: rgba(52, 211, 153, 0.15);
+            --success-border: rgba(52, 211, 153, 0.3);
+
+            --danger: #f87171;
+            --danger-light: rgba(248, 113, 113, 0.15);
+            --danger-border: rgba(248, 113, 113, 0.3);
+
+            --warning: #fbbf24;
+            --warning-light: rgba(251, 191, 36, 0.14);
+            --warning-border: rgba(251, 191, 36, 0.35);
+
+            --sim: #c4b5fd;
+            --sim-light: rgba(196, 181, 253, 0.12);
+            --sim-border: rgba(196, 181, 253, 0.35);
+
+            --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.3);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.4);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.5);
+        }
+
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: var(--bg-body);
+            color: var(--text-body);
+            min-height: 100vh;
+            line-height: 1.5;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+
+        /* Navbar */
+        .navbar {
+            background-color: var(--bg-surface);
+            border-bottom: 1px solid var(--border-color);
+            position: sticky;
+            top: 0;
+            z-index: 50;
+            box-shadow: var(--shadow-sm);
+        }
+        .navbar-inner {
+            max-width: 1360px;
+            margin: 0 auto;
+            padding: 0 24px;
+            min-height: 72px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            flex-wrap: wrap;
+            padding-top: 10px;
+            padding-bottom: 10px;
+        }
+        .brand-group { display: flex; align-items: center; gap: 14px; }
+        .brand-avatar {
+            width: 44px; height: 44px; border-radius: var(--radius-md);
+            background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+            display: flex; align-items: center; justify-content: center;
+            color: #ffffff; box-shadow: 0 4px 10px rgba(2, 132, 199, 0.25); flex-shrink: 0;
+        }
+        .brand-avatar .material-icons-round { font-size: 24px; }
+        .brand-info h1 {
+            font-size: 1.12rem; font-weight: 800; color: var(--text-heading);
+            letter-spacing: -0.3px; line-height: 1.2;
+        }
+        .brand-info p { font-size: 0.76rem; color: var(--text-muted); font-weight: 500; margin-top: 2px; }
+
+        .nav-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+        .saat-pill {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.95rem; font-weight: 700; color: var(--text-heading);
+            padding: 8px 12px; background: var(--bg-subtle);
+            border: 1px solid var(--border-color); border-radius: var(--radius-sm);
+            letter-spacing: 0.3px; min-width: 96px; text-align: center;
+        }
+        .baglanti-durumu {
+            display: inline-flex; align-items: center; gap: 8px;
+            font-size: 0.74rem; font-weight: 800; letter-spacing: 0.3px;
+            padding: 8px 12px; border-radius: var(--radius-full);
+            background: rgba(148, 163, 184, 0.1); border: 1px solid var(--border-color);
+            color: var(--text-muted); white-space: nowrap;
+        }
+        .baglanti-durumu::before {
+            content: ''; width: 8px; height: 8px; border-radius: 50%;
+            background: #94a3b8; flex-shrink: 0;
+        }
+        .baglanti-durumu.canli {
+            background: var(--success-light); border-color: var(--success-border); color: var(--success);
+        }
+        .baglanti-durumu.canli::before {
+            background: var(--success); box-shadow: 0 0 0 4px rgba(5, 150, 105, 0.12);
+            animation: pulse-dot 2s infinite;
+        }
+        @keyframes pulse-dot {
+            0% { box-shadow: 0 0 0 0 rgba(5, 150, 105, 0.35); }
+            70% { box-shadow: 0 0 0 6px rgba(5, 150, 105, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(5, 150, 105, 0); }
+        }
+
+        .btn-icon {
+            width: 40px; height: 40px; border-radius: var(--radius-sm);
+            background: var(--bg-subtle); border: 1px solid var(--border-color);
+            color: var(--text-muted); display: inline-flex; align-items: center; justify-content: center;
+            cursor: pointer; transition: var(--transition);
+        }
+        .btn-icon:hover { color: var(--text-heading); border-color: var(--border-hover); background: var(--bg-surface); }
+        .btn-nav {
+            display: inline-flex; align-items: center; gap: 8px;
+            padding: 9px 14px; border-radius: var(--radius-sm);
+            font-size: 0.8rem; font-weight: 700; color: var(--text-body);
+            background: var(--bg-subtle); border: 1px solid var(--border-color);
+            text-decoration: none; transition: var(--transition); white-space: nowrap;
+        }
+        .btn-nav:hover { color: var(--primary); border-color: #7dd3fc; background: var(--primary-light); }
+        .btn-nav .material-icons-round { font-size: 16px; color: var(--text-muted); }
+        .btn-nav:hover .material-icons-round { color: var(--primary); }
+
+        /* Layout */
+        .main-content {
+            max-width: 1360px; margin: 0 auto; padding: 28px 24px 40px;
+        }
+        .page-intro {
+            margin-bottom: 22px;
+            display: flex; align-items: flex-end; justify-content: space-between;
+            gap: 16px; flex-wrap: wrap;
+        }
+        .page-intro h2 {
+            font-size: 1.45rem; font-weight: 800; color: var(--text-heading);
+            letter-spacing: -0.4px; margin-bottom: 4px;
+        }
+        .page-intro p { font-size: 0.86rem; color: var(--text-muted); max-width: 720px; }
+        .intro-note {
+            display: inline-flex; align-items: center; gap: 8px;
+            font-size: 0.76rem; font-weight: 600; color: var(--text-muted);
+            background: var(--bg-surface); border: 1px solid var(--border-color);
+            padding: 8px 12px; border-radius: var(--radius-full);
+        }
+        .intro-note .material-icons-round { font-size: 16px; color: var(--primary); }
+
+        .workspace {
+            display: grid;
+            grid-template-columns: minmax(0, 1.7fr) minmax(320px, 0.9fr);
+            gap: 22px;
+            align-items: start;
+        }
+
+        /* Cards */
+        .card {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-md);
+        }
+        .card-header {
+            padding: 18px 22px;
+            border-bottom: 1px solid var(--border-color);
+            display: flex; align-items: center; justify-content: space-between;
+            gap: 12px; flex-wrap: wrap;
+        }
+        .card-title {
+            display: flex; align-items: center; gap: 10px;
+            font-size: 0.96rem; font-weight: 800; color: var(--text-heading);
+        }
+        .card-title .material-icons-round { font-size: 20px; color: var(--primary); }
+        .card-subtitle { font-size: 0.76rem; color: var(--text-muted); margin-top: 3px; font-weight: 500; }
+        .card-body { padding: 22px; }
+
+        /* Form */
+        .field-label {
+            display: block; font-size: 0.78rem; font-weight: 700;
+            color: var(--text-muted); margin-bottom: 8px;
+        }
+        .select-wrap { position: relative; }
+        select {
+            width: 100%; padding: 13px 42px 13px 14px;
+            border-radius: var(--radius-sm); border: 1px solid var(--border-color);
+            background-color: var(--bg-subtle); color: var(--text-heading);
+            font-family: inherit; font-size: 0.92rem; font-weight: 600;
+            outline: none; transition: var(--transition); appearance: none; cursor: pointer;
+        }
+        select:hover { border-color: var(--border-hover); }
+        select:focus {
+            border-color: var(--primary); background: var(--bg-surface);
+            box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.1);
+        }
+        .select-wrap::after {
+            content: 'expand_more'; font-family: 'Material Icons Round';
+            position: absolute; right: 14px; top: 50%; transform: translateY(-50%);
+            color: var(--text-muted); pointer-events: none; font-size: 20px;
+        }
+        .field-hint { margin-top: 8px; font-size: 0.74rem; color: var(--text-muted); line-height: 1.55; }
+
+        /* Simulation warning */
+        .sim-uyari {
+            display: flex; align-items: flex-start; gap: 12px;
+            padding: 14px 16px; margin-top: 18px; border-radius: var(--radius-md);
+            background: var(--sim-light); border: 1px solid var(--sim-border);
+            color: var(--text-body);
+        }
+        .sim-uyari[hidden] { display: none !important; }
+        .sim-uyari .material-icons-round { font-size: 20px; color: var(--sim); margin-top: 1px; flex-shrink: 0; }
+        .sim-uyari strong { color: var(--text-heading); }
+        .sim-uyari p { font-size: 0.8rem; line-height: 1.6; }
+
+        /* Request state */
+        .talep-alani { margin-top: 22px; }
+        .bekleyen {
+            border: 1px solid var(--border-color);
+            border-radius: 18px;
+            padding: 28px;
+            background: linear-gradient(180deg, var(--bg-subtle) 0%, var(--bg-surface) 100%);
+            transition: var(--transition);
+        }
+        .bekleyen.aktif {
+            border-color: #f59e0b;
+            background: linear-gradient(180deg, rgba(251, 191, 36, 0.10) 0%, var(--bg-surface) 100%);
+            box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.08), var(--shadow-md);
+        }
+        [data-theme="dark"] .bekleyen.aktif {
+            border-color: rgba(251, 191, 36, 0.45);
+            background: linear-gradient(180deg, rgba(251, 191, 36, 0.10) 0%, rgba(30, 41, 59, 0.9) 100%);
+        }
+        .talep-ust {
+            display: flex; align-items: flex-start; gap: 18px;
+        }
+        .talep-ikon {
+            width: 62px; height: 62px; border-radius: 18px;
+            background: var(--bg-surface); border: 1px solid var(--border-color);
+            display: flex; align-items: center; justify-content: center;
+            color: var(--text-muted); flex-shrink: 0;
+        }
+        .talep-ikon .material-icons-round { font-size: 32px; }
+        .bekleyen.aktif .talep-ikon {
+            background: var(--warning-light); border-color: var(--warning-border); color: var(--warning);
+        }
+        .talep-durum-etiket {
+            display: inline-flex; align-items: center; gap: 6px;
+            font-size: 0.68rem; font-weight: 800; letter-spacing: 0.8px;
+            text-transform: uppercase; color: var(--text-muted);
+            margin-bottom: 8px;
+        }
+        .talep-durum-etiket .nokta {
+            width: 7px; height: 7px; border-radius: 50%; background: #94a3b8;
+        }
+        .bekleyen.aktif .talep-durum-etiket { color: #b45309; }
+        [data-theme="dark"] .bekleyen.aktif .talep-durum-etiket { color: #fbbf24; }
+        .bekleyen.aktif .talep-durum-etiket .nokta {
+            background: #f59e0b; box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.14);
+            animation: pulse-amber 1.8s infinite;
+        }
+        @keyframes pulse-amber {
+            0% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.35); }
+            70% { box-shadow: 0 0 0 7px rgba(245, 158, 11, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
+        }
+        .talep-metin h2 {
+            font-size: 1.55rem; font-weight: 800; color: var(--text-heading);
+            letter-spacing: -0.5px; line-height: 1.2; margin-bottom: 8px;
+        }
+        .talep-metin p { font-size: 0.9rem; color: var(--text-muted); max-width: 640px; line-height: 1.65; }
+
+        /* Details */
+        .detaylar {
+            display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 14px; margin-top: 24px;
+        }
+        .detay {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 16px 18px;
+            min-width: 0;
+        }
+        .detay-ust {
+            display: flex; align-items: center; gap: 8px;
+            margin-bottom: 8px; color: var(--text-muted);
+        }
+        .detay-ust .material-icons-round { font-size: 16px; }
+        .detay-ust span:last-child {
+            font-size: 0.7rem; font-weight: 700; text-transform: uppercase;
+            letter-spacing: 0.7px;
+        }
+        .detay strong {
+            display: block; font-size: 1.05rem; color: var(--text-heading);
+            font-weight: 800; line-height: 1.3; word-break: break-word;
+        }
+        #detayGuven { font-family: 'JetBrains Mono', monospace; }
+
+        /* Actions */
+        .aksiyon-alani { margin-top: 24px; padding-top: 22px; border-top: 1px solid var(--border-color); }
+        .aksiyon-baslik {
+            font-size: 0.74rem; font-weight: 700; color: var(--text-muted);
+            margin-bottom: 14px;
+        }
+        .butonlar { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+        .buton {
+            border: 1px solid transparent; border-radius: 14px; padding: 16px 20px;
+            font-family: inherit; font-size: 0.96rem; font-weight: 800;
+            cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+            transition: var(--transition); min-height: 54px;
+        }
+        .buton .material-icons-round { font-size: 20px; }
+        .buton:focus-visible, .btn-icon:focus-visible, .btn-nav:focus-visible, select:focus-visible {
+            outline: 2px solid var(--primary); outline-offset: 2px;
+        }
+        .buton:disabled {
+            opacity: 0.45; cursor: not-allowed; transform: none !important; box-shadow: none !important;
+        }
+        .buton-ac {
+            background: var(--success); color: #ffffff;
+            box-shadow: 0 4px 12px rgba(5, 150, 105, 0.2);
+        }
+        .buton-ac:not(:disabled):hover { background: #047857; transform: translateY(-1px); }
+        .buton-red {
+            background: var(--bg-surface); color: var(--danger); border-color: var(--danger-border);
+        }
+        .buton-red:not(:disabled):hover { background: var(--danger-light); border-color: #fca5a5; }
+
+        /* Result */
+        .sonuc {
+            margin-top: 18px; padding: 14px 16px; border-radius: var(--radius-md);
+            font-weight: 600; font-size: 0.86rem; display: none;
+            background: var(--success-light); color: #065f46;
+            border: 1px solid var(--success-border); line-height: 1.55;
+            align-items: flex-start; gap: 10px;
+        }
+        .sonuc::before {
+            content: 'check_circle'; font-family: 'Material Icons Round';
+            font-size: 20px; color: var(--success); flex-shrink: 0; line-height: 1;
+        }
+        .sonuc.hata {
+            background: var(--danger-light); color: #991b1b; border-color: var(--danger-border);
+        }
+        .sonuc.hata::before { content: 'error'; color: var(--danger); }
+        [data-theme="dark"] .sonuc { color: #a7f3d0; }
+        [data-theme="dark"] .sonuc.hata { color: #fecaca; }
+
+        /* Side */
+        .yan-panel { display: flex; flex-direction: column; gap: 20px; }
+        .islem-listesi { display: flex; flex-direction: column; }
+        .madde {
+            padding: 13px 0; border-bottom: 1px solid var(--border-color);
+            display: flex; justify-content: space-between; align-items: flex-start;
+            gap: 16px; font-size: 0.84rem;
+        }
+        .madde:last-child { border-bottom: none; padding-bottom: 0; }
+        .madde:first-child { padding-top: 0; }
+        .madde span:first-child { color: var(--text-body); font-weight: 500; line-height: 1.45; }
+        .madde span:last-child {
+            color: var(--text-muted); font-family: 'JetBrains Mono', monospace;
+            font-size: 0.72rem; font-weight: 600; white-space: nowrap; flex-shrink: 0;
+        }
+        .sayac-rozet {
+            display: inline-flex; align-items: center; justify-content: center;
+            min-width: 28px; padding: 4px 9px; border-radius: var(--radius-full);
+            background: var(--bg-subtle); border: 1px solid var(--border-color);
+            color: var(--text-muted); font-size: 0.72rem; font-weight: 800;
+            font-family: 'JetBrains Mono', monospace;
+        }
+        .bilgi-listesi { display: flex; flex-direction: column; gap: 14px; }
+        .bilgi-madde { display: flex; gap: 12px; align-items: flex-start; }
+        .bilgi-madde .material-icons-round {
+            font-size: 18px; color: var(--primary); margin-top: 1px; flex-shrink: 0;
+        }
+        .bilgi-madde p { font-size: 0.8rem; color: var(--text-muted); line-height: 1.65; }
+        .bilgi-madde strong { color: var(--text-heading); }
+
+        .alt-linkler {
+            display: flex; gap: 10px; flex-wrap: wrap; padding: 0 4px;
+        }
+        .alt-link {
+            display: inline-flex; align-items: center; gap: 6px;
+            color: var(--text-muted); font-size: 0.8rem; font-weight: 700;
+            text-decoration: none; transition: var(--transition);
+        }
+        .alt-link:hover { color: var(--primary); }
+        .alt-link .material-icons-round { font-size: 16px; }
+
+        @media (max-width: 1120px) {
+            .workspace { grid-template-columns: 1fr; }
+        }
+        @media (max-width: 720px) {
+            .navbar-inner { padding-left: 16px; padding-right: 16px; }
+            .main-content { padding: 20px 16px 28px; }
+            .page-intro h2 { font-size: 1.25rem; }
+            .bekleyen { padding: 20px; }
+            .talep-ust { flex-direction: column; gap: 14px; }
+            .talep-metin h2 { font-size: 1.3rem; }
+            .detaylar { grid-template-columns: 1fr; }
+            .butonlar { grid-template-columns: 1fr; }
+            .nav-actions { width: 100%; justify-content: flex-start; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation: none !important; transition: none !important; }
+        }
+    </style>
+</head>
+<body>
+    <header class="navbar">
+        <div class="navbar-inner">
+            <div class="brand-group">
+                <div class="brand-avatar">
+                    <span class="material-icons-round">accessible_forward</span>
+                </div>
+                <div class="brand-info">
+                    <h1>Şoför Rampa Onay Ekranı</h1>
+                    <p>Samsun Ulaşım — Engelli Yolcu Tespit ve Rampa Sistemi</p>
+                </div>
+            </div>
+            <div class="nav-actions">
+                <div class="saat-pill" id="saat" aria-label="Saat">--:--:--</div>
+                <div class="baglanti-durumu" id="baglantiDurumu" aria-live="polite">BAĞLANIYOR</div>
+                <button class="btn-icon" id="btnThemeToggle" type="button" title="Tema Değiştir" aria-label="Tema değiştir" onclick="temaDegistir()">
+                    <span class="material-icons-round" id="themeIcon">dark_mode</span>
+                </button>
+                <a href="/" class="btn-nav">
+                    <span class="material-icons-round">space_dashboard</span>
+                    <span>Merkez Panel</span>
+                </a>
+                <a href="/simulasyon" class="btn-nav">
+                    <span class="material-icons-round">science</span>
+                    <span>Simülasyon</span>
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <main class="main-content">
+        <div class="page-intro">
+            <div>
+                <h2>Rampa talebi onayı</h2>
+                <p>Seçili araç için gelen engelli yolcu tespitlerini izleyin. Onay yalnızca bu ekrandan verilir; işlem sonucu merkez panele ve veritabanına yansır.</p>
+            </div>
+            <div class="intro-note">
+                <span class="material-icons-round">info</span>
+                <span>Rampa açılışı simülasyondur, fiziksel donanım kontrol edilmez.</span>
+            </div>
+        </div>
+
+        <div class="workspace">
+            <section class="card" aria-labelledby="talep-baslik">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title" id="talep-baslik">
+                            <span class="material-icons-round">notifications_active</span>
+                            <span>Aktif talep</span>
+                        </div>
+                        <p class="card-subtitle">Tespit geldiğinde burada görünür ve onayınız beklenir.</p>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <label class="field-label" for="selectOtobus">Sorumlu olduğunuz araç</label>
+                    <div class="select-wrap">
+                        <select id="selectOtobus" onchange="otobusDegisti()">
+                            <option value="">Otobüsler yükleniyor...</option>
+                        </select>
+                    </div>
+                    <p class="field-hint">Yalnızca seçili araca ait bekleyen tespitler bu ekranda aksiyon alabilir.</p>
+
+                    <div class="sim-uyari" id="simUyari" hidden>
+                        <span class="material-icons-round" aria-hidden="true">science</span>
+                        <p><strong>Simülasyon talebi.</strong> Bu talep Simülasyon Merkezi'nden üretildi. Onay verirseniz yalnızca sanal rampa fazı çalışır; fiziksel donanım hareket etmez.</p>
+                    </div>
+
+                    <div class="talep-alani">
+                        <div class="bekleyen" id="bekleyenKart">
+                            <div class="talep-ust">
+                                <div class="talep-ikon" aria-hidden="true">
+                                    <span class="material-icons-round" id="bekleyenIkonyaz">directions_bus</span>
+                                </div>
+                                <div class="talep-metin">
+                                    <div class="talep-durum-etiket">
+                                        <span class="nokta" aria-hidden="true"></span>
+                                        <span id="talepDurumMetni">Talep durumu</span>
+                                    </div>
+                                    <h2 id="bekleyenBaslik">Aktif rampa talebi yok</h2>
+                                    <p id="bekleyenAciklama">Kamera bir engelli yolcu tespit ettiğinde talep burada görünecek. Tespit seçili araçla eşleşirse onay butonları etkinleşir.</p>
+                                </div>
+                            </div>
+
+                            <div class="detaylar" id="detaylar" style="visibility:hidden;" aria-label="Talep detayları">
+                                <div class="detay">
+                                    <div class="detay-ust">
+                                        <span class="material-icons-round" aria-hidden="true">location_on</span>
+                                        <span>Durak</span>
+                                    </div>
+                                    <strong id="detayDurak">—</strong>
+                                </div>
+                                <div class="detay">
+                                    <div class="detay-ust">
+                                        <span class="material-icons-round" aria-hidden="true">directions_bus</span>
+                                        <span>Plaka</span>
+                                    </div>
+                                    <strong id="detayPlaka">—</strong>
+                                </div>
+                                <div class="detay">
+                                    <div class="detay-ust">
+                                        <span class="material-icons-round" aria-hidden="true">verified</span>
+                                        <span>Güven skoru</span>
+                                    </div>
+                                    <strong id="detayGuven">—</strong>
+                                </div>
+                            </div>
+
+                            <div class="aksiyon-alani">
+                                <p class="aksiyon-baslik">Kararınız kaydedilir ve ilgili tespit kaydına işlenir.</p>
+                                <div class="butonlar">
+                                    <button class="buton buton-red" id="btnRed" type="button" onclick="onayGonder(false)" disabled>
+                                        <span class="material-icons-round" aria-hidden="true">close</span>
+                                        <span>Reddet</span>
+                                    </button>
+                                    <button class="buton buton-ac" id="btnAc" type="button" onclick="onayGonder(true)" disabled>
+                                        <span class="material-icons-round" aria-hidden="true">accessible</span>
+                                        <span>Rampayı aç</span>
+                                    </button>
+                                </div>
+                                <div class="sonuc" id="sonucKutusu" role="status" aria-live="polite"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <aside class="yan-panel">
+                <section class="card" aria-labelledby="islemler-baslik">
+                    <div class="card-header">
+                        <div class="card-title" id="islemler-baslik">
+                            <span class="material-icons-round">history</span>
+                            <span>Son işlemler</span>
+                        </div>
+                        <span class="sayac-rozet" id="islemSayisi">0</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="islem-listesi" id="islemListesi">
+                            <div class="madde"><span>Henüz işlem yok.</span><span>—</span></div>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="card" aria-labelledby="bilgi-baslik">
+                    <div class="card-header">
+                        <div class="card-title" id="bilgi-baslik">
+                            <span class="material-icons-round">info</span>
+                            <span>Bilgilendirme</span>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div class="bilgi-listesi">
+                            <div class="bilgi-madde">
+                                <span class="material-icons-round" aria-hidden="true">verified_user</span>
+                                <p><strong>Yetki kapsamı.</strong> Bu ekran yalnızca şoför onayı içindir. Tespit oluşturma ve raporlama merkez panelinde yapılır.</p>
+                            </div>
+                            <div class="bilgi-madde">
+                                <span class="material-icons-round" aria-hidden="true">sensors</span>
+                                <p><strong>Canlı akış.</strong> Yeni tespitler SSE ile gelir; bağlantı koparsa durum göstergesi bunu belirtir.</p>
+                            </div>
+                            <div class="bilgi-madde">
+                                <span class="material-icons-round" aria-hidden="true">science</span>
+                                <p><strong>Simülasyon modu.</strong> Rampa açılışı yazılımsal simülasyondur; gerçek bir donanım kontrol edilmez.</p>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <div class="alt-linkler">
+                    <a class="alt-link" href="/"><span class="material-icons-round" aria-hidden="true">arrow_back</span><span>Merkez panele dön</span></a>
+                    <a class="alt-link" href="/rapor"><span class="material-icons-round" aria-hidden="true">bar_chart</span><span>Raporlar</span></a>
+                </div>
+            </aside>
+        </div>
+    </main>
+
+    <script>
+        let aktifLogID = null;
+        let seciliOtobusID = Number(localStorage.getItem('sofor_otobus_id') || 0);
+        let otobusler = [];
+
+        function temaYukle() {
+            const kayitli = localStorage.getItem('tercih_edilen_tema') || 'light';
+            document.documentElement.setAttribute('data-theme', kayitli);
+            const ikon = document.getElementById('themeIcon');
+            if (ikon) ikon.textContent = kayitli === 'dark' ? 'light_mode' : 'dark_mode';
+        }
+
+        function temaDegistir() {
+            const html = document.documentElement;
+            const mevcut = html.getAttribute('data-theme');
+            const yeni = mevcut === 'dark' ? 'light' : 'dark';
+            html.setAttribute('data-theme', yeni);
+            localStorage.setItem('tercih_edilen_tema', yeni);
+            const ikon = document.getElementById('themeIcon');
+            if (ikon) ikon.textContent = yeni === 'dark' ? 'light_mode' : 'dark_mode';
+        }
+
+        function saatiGuncelle() {
+            document.getElementById('saat').textContent = new Date().toLocaleTimeString('tr-TR');
+        }
+
+        async function otobusleriYukle() {
+            const res = await fetch('/api/otobusler');
+            otobusler = await res.json();
+            const select = document.getElementById('selectOtobus');
+            select.innerHTML = otobusler.map(o =>
+                `<option value="${o.OtobusID}">${o.Plaka} ${o.HatKodu ? '[' + o.HatKodu + ']' : ''}</option>`
+            ).join('');
+            if (!otobusler.some(o => o.OtobusID === seciliOtobusID)) {
+                seciliOtobusID = otobusler.length ? otobusler[0].OtobusID : 0;
+            }
+            select.value = String(seciliOtobusID);
+            localStorage.setItem('sofor_otobus_id', String(seciliOtobusID));
+            await ilkDurumuYukle();
+        }
+
+        function otobusDegisti() {
+            seciliOtobusID = Number(document.getElementById('selectOtobus').value);
+            localStorage.setItem('sofor_otobus_id', String(seciliOtobusID));
+            temizle();
+            ilkDurumuYukle();
+        }
+
+        function plakaGetir(otobusID) {
+            const o = otobusler.find(b => b.OtobusID === otobusID);
+            return o ? o.Plaka : '—';
+        }
+
+        function talepGoster(tespit) {
+            aktifLogID = tespit.LogID;
+            const simulasyon = Number(tespit.Kaynak) === 2;
+            const kart = document.getElementById('bekleyenKart');
+            kart.classList.add('aktif');
+            document.getElementById('simUyari').hidden = !simulasyon;
+            document.getElementById('bekleyenIkonyaz').textContent = 'warning';
+            document.getElementById('talepDurumMetni').textContent = 'Onay bekliyor';
+            document.getElementById('bekleyenBaslik').textContent = simulasyon
+                ? 'SİMÜLASYON: ENGELLİ YOLCU TALEBİ'
+                : 'ENGELLİ YOLCU TESPİT EDİLDİ';
+            document.getElementById('bekleyenAciklama').textContent = simulasyon
+                ? 'Sanal rampa fazını başlatmak için onay verin veya talebi reddedin. Bu işlem fiziksel donanımı hareket ettirmez.'
+                : 'Yolcuya güvenli hizmet vermek için rampayı açabilir veya talebi reddedebilirsiniz.';
+            document.getElementById('detayDurak').textContent = tespit.DurakAdi;
+            document.getElementById('detayPlaka').textContent = tespit.Plaka;
+            document.getElementById('detayGuven').textContent = '%' + Number(tespit.YoloGuvenSkoru).toFixed(1);
+            document.getElementById('detaylar').style.visibility = 'visible';
+            document.getElementById('btnAc').disabled = false;
+            document.getElementById('btnRed').disabled = false;
+            document.getElementById('sonucKutusu').style.display = 'none';
+            document.getElementById('sonucKutusu').classList.remove('hata');
+            document.getElementById('sonucKutusu').textContent = '';
+        }
+
+        function temizle() {
+            aktifLogID = null;
+            const kart = document.getElementById('bekleyenKart');
+            kart.classList.remove('aktif');
+            document.getElementById('simUyari').hidden = true;
+            document.getElementById('bekleyenIkonyaz').textContent = 'directions_bus';
+            document.getElementById('talepDurumMetni').textContent = 'Talep durumu';
+            document.getElementById('bekleyenBaslik').textContent = 'Aktif rampa talebi yok';
+            document.getElementById('bekleyenAciklama').textContent = 'Kamera bir engelli yolcu tespit ettiğinde talep burada görünecek. Tespit seçili araçla eşleşirse onay butonları etkinleşir.';
+            document.getElementById('detaylar').style.visibility = 'hidden';
+            document.getElementById('btnAc').disabled = true;
+            document.getElementById('btnRed').disabled = true;
+        }
+
+        function sonucGoster(mesaj, hata) {
+            const kutu = document.getElementById('sonucKutusu');
+            kutu.textContent = mesaj;
+            kutu.classList.toggle('hata', Boolean(hata));
+            kutu.style.display = 'flex';
+        }
+
+        async function onayGonder(onay) {
+            if (aktifLogID === null) return;
+            const logID = aktifLogID;
+            document.getElementById('btnAc').disabled = true;
+            document.getElementById('btnRed').disabled = true;
+            try {
+                const res = await fetch('/api/rampa-onay', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ LogID: logID, Onay: onay })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || 'Onay işlenemedi.');
+                sonucGoster(data.mesaj, false);
+                await islemListesiniYukle();
+                await new Promise(r => setTimeout(r, 1400));
+                temizle();
+            } catch (err) {
+                sonucGoster('Hata: ' + err.message, true);
+                document.getElementById('btnAc').disabled = false;
+                document.getElementById('btnRed').disabled = false;
+            }
+        }
+
+        async function ilkDurumuYukle() {
+            const res = await fetch('/api/son-tespitler');
+            const loglar = await res.json();
+            const plaka = plakaGetir(seciliOtobusID);
+            const bekleyen = loglar.find(l => l.Plaka === plaka && Number(l.OnayDurumu) === 0);
+            if (bekleyen) {
+                talepGoster(bekleyen);
+            } else if (aktifLogID !== null) {
+                temizle();
+            }
+            await islemListesiniYukle();
+        }
+
+        async function islemListesiniYukle() {
+            const res = await fetch('/api/son-tespitler');
+            const loglar = await res.json();
+            const plaka = plakaGetir(seciliOtobusID);
+            const kendi = loglar.filter(l => l.Plaka === plaka).slice(0, 5);
+            const liste = document.getElementById('islemListesi');
+            document.getElementById('islemSayisi').textContent = kendi.length;
+            liste.innerHTML = kendi.length
+                ? kendi.map(l => {
+                    const durum = Number(l.OnayDurumu) === 1 ? 'AÇILDI' : Number(l.OnayDurumu) === 2 ? 'RED' : 'BEKLİYOR';
+                    return `<div class="madde"><span>#${l.LogID} ${l.DurakAdi}</span><span>${durum}</span></div>`;
+                }).join('')
+                : '<div class="madde"><span>Bu araç için kayıt yok.</span><span>—</span></div>';
+        }
+
+        function canliBaglanti() {
+            if (typeof EventSource === 'undefined') return;
+            const sse = new EventSource('/api/olaylar');
+            sse.addEventListener('open', () => {
+                const etiket = document.getElementById('baglantiDurumu');
+                etiket.textContent = 'CANLI';
+                etiket.classList.add('canli');
+            });
+            sse.addEventListener('tespit', async (olay) => {
+                const veri = JSON.parse(olay.data);
+                if (veri.OtobusID !== seciliOtobusID) return;
+                await ilkDurumuYukle();
+            });
+            sse.addEventListener('onay', async (olay) => {
+                const veri = JSON.parse(olay.data);
+                await islemListesiniYukle();
+                if (veri.LogID === aktifLogID) {
+                    sonucGoster(veri.mesaj, false);
+                    temizle();
+                }
+            });
+            sse.onerror = () => {
+                const etiket = document.getElementById('baglantiDurumu');
+                etiket.textContent = 'YENİDEN BAĞLANIYOR';
+                etiket.classList.remove('canli');
+            };
+        }
+
+        temaYukle();
+        saatiGuncelle();
+        setInterval(saatiGuncelle, 1000);
+        otobusleriYukle().catch(err => console.error('Otobüsler yüklenemedi:', err));
+        canliBaglanti();
+    </script>
+</body>
+</html>

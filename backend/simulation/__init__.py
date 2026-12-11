@@ -1,0 +1,1 @@
+"""Yazılımsal Simülasyon Merkezi çekirdeği."""
