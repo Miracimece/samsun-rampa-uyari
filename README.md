@@ -1,0 +1,138 @@
+# Samsun Ulaşım — Engelli Yolcu Tespit ve Rampa Uyarı Sistemi
+
+Otobüs durağındaki kamera görüntüsünü YOLO tabanlı nesne tespiti ile analiz eden; tekerlekli sandalye veya engelli aracı tespit ettiğinde şoför ekranına canlı uyarı gönderen, şoför onayıyla rampa akışını başlatan ve tüm işlemleri kayıt altına alan uçtan uca bir prototip.
+
+> **Not:** Bu sürümde rampa açılışı yazılımsal simülasyondur. Fiziksel rampa donanımı ve kimlik doğrulama kapsam dışıdır; tespit → bildirim → onay → kayıt zinciri yazılım tarafında çalışır.
+
+## Öne Çıkanlar
+
+- **YOLOv8 tespit zinciri:** Sınıf filtresi, güven eşiği, geometrik/alan filtresi ve ardışık kare doğrulaması.
+- **Canlı şoför uyarısı:** Web şoför ekranı (`/sofor`) ve Windows masaüstü kiosk uygulaması.
+- **Merkez paneli:** Canlı izleme, test, raporlama ve Simülasyon Merkezi (`/`, `/rapor`, `/simulasyon`).
+- **Simülasyon Merkezi:** Kamera olmadan tespit → şoför onayı → sanal rampa → rapor akışını uçtan uca çalıştırır.
+- **Gerçek hat verisi:** SAMULAŞ hat/güzergâh ve kalkış saati verisi ile entegrasyon.
+- **Denetlenebilir kayıtlar:** Gerçek ve simülasyon tespitleri ayrıştırılır (`Kaynak` alanı), raporlanabilir.
+
+Ayrıntılı mimari, karar zinciri ve sınırlamalar için [UYGULAMA_TANITIMI.md](UYGULAMA_TANITIMI.md).
+
+## Mimari
+
+| Bileşen | Teknoloji | Görev |
+|---|---|---|
+| Tespit istemcisi | Python, Ultralytics YOLO, OpenCV | Kamera/video karesini analiz eder, doğrulanmış tespiti API'ye iletir |
+| Backend / API | FastAPI, Uvicorn, pyodbc | Kayıt, onay, SSE canlı olaylar, raporlar, sayfa sunumu |
+| Veritabanı | Microsoft SQL Server (SQLEXPRESS) | Durak, otobüs, tespit ve simülasyon kayıtları |
+| Web arayüzleri | HTML, CSS, JavaScript | Kontrol paneli, şoför onayı, raporlar, simülasyon |
+| Masaüstü kiosk | CustomTkinter, VLC (opsiyonel) | Tam ekran şoför onay ekranı ve kamera/video önizleme |
+
+## Hızlı Başlangıç
+
+### Gereksinimler
+
+- Python 3.12
+- Microsoft SQL Server (SQLEXPRESS)
+- ODBC Driver 17 for SQL Server
+
+### Kurulum
+
+```bash
+pip install -r backend/requirements.txt
+```
+
+Masaüstü kiosk için:
+
+```bash
+pip install -r masaustu/requirements.txt
+```
+
+### Veritabanı
+
+SQL Server üzerinde `SamsunRampaOtomasyonDB` veritabanını hazırlayın ve migration dosyalarını çalıştırın:
+
+```bash
+sqlcmd -S .\SQLEXPRESS -d SamsunRampaOtomasyonDB -i backend\migrations\001_rampa_onay.sql
+sqlcmd -S .\SQLEXPRESS -d SamsunRampaOtomasyonDB -i backend\migrations\002_simulasyon.sql
+```
+
+Varsayılan bağlantı `backend/database.py` içindeki `DB_CONNECTION_STRING` ortam değişkeni ile değiştirilebilir.
+
+### Çalıştırma
+
+Backend:
+
+```bash
+python -m uvicorn main:app --app-dir backend --host 127.0.0.1 --port 8000
+```
+
+Arayüzler:
+
+- Merkez panel: `http://127.0.0.1:8000/`
+- Şoför onay ekranı: `http://127.0.0.1:8000/sofor`
+- Raporlar: `http://127.0.0.1:8000/rapor`
+- Simülasyon Merkezi: `http://127.0.0.1:8000/simulasyon`
+- API dokümantasyonu: `http://127.0.0.1:8000/docs`
+
+YOLO istemcisi (kamera):
+
+```bash
+python yolo/kamera_istemci.py
+```
+
+Test modu:
+
+```bash
+python yolo/kamera_istemci.py --test
+```
+
+Masaüstü kiosk:
+
+```bash
+python masaustu/sofor_masaustu.py
+```
+
+## API Özeti
+
+| Method | Endpoint | Açıklama |
+|---|---|---|
+| GET | `/api/son-tespitler` | Son tespit kayıtları (`kaynak=tumu/gercek/simulasyon`) |
+| POST | `/api/tespit` | YOLO tespit kaydı oluşturur |
+| POST | `/api/rampa-onay` | Şoför onay/red işlemini kaydeder |
+| GET | `/api/olaylar` | SSE canlı olay akışı |
+| GET | `/api/istatistikler` | Özet istatistikler |
+| GET | `/api/samulas-hatlar` | SAMULAŞ hat/güzergâh verisi |
+| POST | `/api/simulasyon/baslat` | Simülasyon başlatır |
+| GET | `/api/simulasyon/durum/{id}` | Simülasyon durumunu döner |
+| POST | `/api/simulasyon/iptal/{id}` | Simülasyonu iptal eder |
+
+## Testler
+
+```bash
+pip install -r backend/requirements-dev.txt
+python -m pytest -q tests
+```
+
+Testler sahte veritabanı bağlantısı kullanır; gerçek SQL Server'a yazmaz.
+
+## Proje Yapısı
+
+```text
+backend/    FastAPI uygulaması, migration'lar, web arayüzleri
+yolo/       YOLO istemcisi, filtreler, eğitim/karşılaştırma araçları
+masaustu/   Windows kiosk şoför ekranı
+scripts/    Doğrulama ve tanı betikleri
+tests/      Pytest testleri
+best.pt     Aktif YOLO model ağırlığı
+```
+
+Eğitim çıktıları (`yolo/runs/`), yedek model ağırlıkları, yerel loglar ve veri seti `.gitignore` ile hariç tutulur.
+
+## Veri Seti ve Lisanslar
+
+Model, açık lisanslı görsel setleriyle eğitildi: wheelchair-stroller (CC BY 4.0), shopping-cart (CC BY 4.0), mobility-scooter (Public Domain), walker (CC BY 4.0). SAMULAŞ hat/güzergâh verisi kurumun açık API'sinden alınır.
+
+## Kapsam ve Sınırlar
+
+- Fiziksel rampa donanımı yoktur; rampa hareketi simüle edilir.
+- Kimlik doğrulama/rol yönetimi demo kapsamı dışıdır.
+- Sistem tek süreç / tek worker varsayımıyla çalışır (SSE + arka plan görevleri).
+- Gerçek saha kullanımı için donanım entegrasyonu, kimlik doğrulama ve operasyonel gözlemlenebilirlik eklenmelidir.
