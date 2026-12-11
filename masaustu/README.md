@@ -44,8 +44,11 @@ py -3.12 masaustu\sofor_masaustu.py
   ilerleme çubuklu bekleme süresi, dolu yeşil **Evet** / çerçeveli kırmızı
   **Hayır** butonları.
 - Sağ panel: sistem durumu satırları, canlı kamera önizlemesi, kısayollar ve
-  simülasyon uyarısı. Gruplama boşluk ve hizalama ile yapılır; gereksiz kart
-  ve rozet yoktur.
+  simülasyon uyarısı. Önizlemenin altında **Video seç**, **Başlat/Durdur**,
+  **Sesi kıs/aç** ve **Kameraya dön** düğmeleri bulunur. **Sesi kıs** yalnızca
+  video akışının sesini kapatır (uyarı bipi ve konuşma etkilenmez); **Kameraya
+  dön** videoyu durdurup canlı kamera görüntüsüne geçer. Gruplama boşluk ve
+  hizalama ile yapılır; gereksiz kart ve rozet yoktur.
 - Durumlar: talep yok / talep var / gönderiliyor / açıldı / reddedildi /
   gönderilemedi / API yok; renk tek başına anlam taşımaz, simge ve yazı da
   değişir. Nabız animasyonu kaldırıldı.
@@ -69,9 +72,13 @@ py -3.12 masaustu\sofor_masaustu.py
 - HAYIR sonrası red mesajı ve geri sayım görünür.
 - Onay aynı `POST /api/rampa-onay` endpoint'ine gider; web ekranı ile aynı
   veritabanı kaydı kullanılır.
-- Kamera önizlemesi yalnızca görsel bilgidir; tespit yine
-  `yolo/kamera_istemci.py` tarafından yapılır. Kamera yoksa panel bunu açıkça
-  belirtir ve uygulama çalışmaya devam eder.
+- Video önizlemesi: **Video seç** ile dosya alınır, **Başlat** ile YOLO
+  işaretlemesi ve VLC ses akışı başlar. **Durdur** oynatmayı bitirir;
+  **Sesi kıs/aç** yalnızca videonun sesini yönetir; **Kameraya dön** ise
+  videoyu durdurup canlı kamera önizlemesini yeniden başlatır. Kamera yoksa
+  panel bunu açıkça belirtir ve uygulama çalışmaya devam eder. Kamera
+  önizlemesi yalnızca görsel bilgidir; tespit yine `yolo/kamera_istemci.py`
+  tarafından yapılır.
 - Rampa açılması simülasyondur; gerçek donanım kontrol edilmez.
 
 Araç seçimi `%APPDATA%\SamsunRampa\sofor_config.json` dosyasında saklanır.

@@ -396,10 +396,12 @@ class SoforUygulamasi:
         self.kamera_kuyrugu: queue.Queue[Image.Image | None] = queue.Queue()
         self.durdur = threading.Event()
         self.kamera_durdur = threading.Event()
+        self.kamera_thread: threading.Thread | None = None
         self.video_durdur: threading.Event | None = None
         self.video_dosyasi: str | None = VIDEO_DOSYASI  # otomatik oynatılmaz
         self.video_thread: threading.Thread | None = None
         self.video_ses = VideoSes()  # OpenCV görüntü, VLC ses akışı
+        self.video_sesi_acik = True  # yalnızca video akışını susturur
         self.oynatiliyor = False
         self.kamera_hata_gosterildi = False
         self._kamera_imaj: ctk.CTkImage | None = None
@@ -434,7 +436,7 @@ class SoforUygulamasi:
         if not self.video_dosyasi:
             # Kamera canlı önizlemesi eskisi gibi açılır; video kullanıcı Başlat
             # diyene kadar hiç okunmaz (uygulama açılışında otomatik oynamaz).
-            threading.Thread(target=self._kamera_oku, daemon=True).start()
+            self._kamerayi_baslat()
 
     # ------------------------------------------------------------------
     # Arayüz kurulumu
@@ -725,6 +727,23 @@ class SoforUygulamasi:
             text_color="#ffffff", command=self._video_ac_kapat,
         )
         self.btn_video.grid(row=0, column=1, sticky="w", padx=(8, 0))
+        self.btn_video_ses = ctk.CTkButton(
+            dugmeler, text="Sesi kıs", width=112, height=32,
+            font=YAZI["kucuk"], corner_radius=8,
+            fg_color="transparent", hover_color=RENK["panel2"],
+            border_width=1, border_color=RENK["border"],
+            text_color=RENK["body"], command=self._video_ses_degistir,
+        )
+        self.btn_video_ses.grid(row=1, column=0, sticky="w", pady=(8, 0))
+        self.btn_kameraya_don = ctk.CTkButton(
+            dugmeler, text="Kameraya dön", width=140, height=32,
+            font=YAZI["kucuk"], corner_radius=8,
+            fg_color="transparent", hover_color=RENK["panel2"],
+            border_width=1, border_color=RENK["border"],
+            text_color=RENK["body"], command=self._kameraya_don,
+        )
+        self.btn_kameraya_don.grid(row=1, column=1, sticky="w", padx=(8, 0), pady=(8, 0))
+        self._video_ses_dugmesini_guncelle()
         self.video_bilgi = ctk.CTkLabel(
             yan, text=self._video_bilgi_metni(),
             font=YAZI["etiket"], text_color=RENK["faint"],
@@ -738,7 +757,8 @@ class SoforUygulamasi:
                 "çizilir. 5 ardışık karede doğrulama olursa şoför onay talebi oluşur; "
                 "Evet ile rampa açılır. Uygulama açılınca video otomatik başlamaz; "
                 "videos\\ klasörüne koyduğunuz dosyayı Video seç ile alabilirsiniz. "
-                "Video sesi Başlat ile birlikte çalar; üstteki Ses düğmesi videoyu da susturur."
+                "Video sesi Başlat ile birlikte çalar; Sesi kıs yalnızca videoyu "
+                "susturur, Kameraya dön canlı önizlemeye geçer."
             ),
             font=YAZI["etiket"], text_color=RENK["faint"],
             anchor="w", wraplength=300, justify="left",
@@ -883,6 +903,61 @@ class SoforUygulamasi:
             return
         self._video_baslat()
 
+    def _video_ses_degistir(self) -> None:
+        """Yalnızca video akışını susturur; uyarı bipi ve konuşma etkilenmez."""
+        self.video_sesi_acik = not self.video_sesi_acik
+        if self.oynatiliyor:
+            self.video_ses.ses_seviyesi_ayarla(self._video_ses_seviyesi())
+        self._video_ses_dugmesini_guncelle()
+
+    def _video_ses_seviyesi(self) -> int:
+        """Global ses ve video sesi tercihini tek bir VLC seviyesine çevirir."""
+        return 100 if (self.ses_acik and self.video_sesi_acik) else 0
+
+    def _video_ses_dugmesini_guncelle(self) -> None:
+        if self.video_sesi_acik:
+            metin, zemin, yazi, hover = (
+                "Sesi kıs", "transparent", RENK["body"], RENK["panel2"]
+            )
+        else:
+            metin, zemin, yazi, hover = (
+                "Sesi aç", RENK["panel2"], RENK["muted"], RENK["border"]
+            )
+        self.btn_video_ses.configure(
+            text=metin, fg_color=zemin, hover_color=hover, text_color=yazi,
+        )
+
+    def _kamerayi_baslat(self) -> None:
+        """Canlı kamera önizlemesini yeni bir oturumla başlatır."""
+        if self.kamera_thread is not None and self.kamera_thread.is_alive():
+            self.kamera_durdur.set()
+            self.kamera_thread.join(timeout=1.0)
+        self.kamera_durdur = threading.Event()
+        while True:
+            try:
+                self.kamera_kuyrugu.get_nowait()
+            except queue.Empty:
+                break
+        self.kamera_thread = threading.Thread(
+            target=self._kamera_oku, args=(self.kamera_durdur,), daemon=True,
+        )
+        self.kamera_thread.start()
+
+    def _kameraya_don(self) -> None:
+        """Video oynatımını durdurup canlı kamera önizlemesine döner."""
+        if self.oynatiliyor:
+            self._oynatmayi_durdur()
+        self.oynatiliyor = False
+        self.ardisik_dogrulama = 0
+        self._onizleme_imaj = None
+        try:
+            self.kamera_etiketi.configure(image=None)
+        except tk.TclError:
+            logger.warning("Kamera görseli temizlenemedi (eski Tk görseli)")
+        self.kamera_durum.configure(text="Kamera açılıyor", text_color=RENK["amber"])
+        self._onizleme_metni("Kamera açılıyor")
+        self._kamerayi_baslat()
+
     def _oynatmayi_durdur(self, durum: str | None = None) -> None:
         if self.video_durdur is not None:
             self.video_durdur.set()
@@ -957,9 +1032,11 @@ class SoforUygulamasi:
         self.video_thread.start()
         self._onizleme_metni("")  # eski "Video hazır — Başlat'a basın" yazısı kalkar
         if self.ses_acik:
+            self.video_ses.ses_seviyesi_ayarla(self._video_ses_seviyesi())
             self.video_ses.baslat(dosya)  # VLC sesi, görüntü OpenCV'de kalır
 
-    def _kamera_oku(self) -> None:
+    def _kamera_oku(self, durdur: threading.Event | None = None) -> None:
+        durdur = durdur or self.kamera_durdur
         if cv2 is None:
             self.kamera_kuyrugu.put(None)
             return
@@ -973,7 +1050,7 @@ class SoforUygulamasi:
                 return
             kamera.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
             kamera.set(cv2.CAP_PROP_FRAME_HEIGHT, 360)
-            while not self.kamera_durdur.is_set():
+            while not durdur.is_set():
                 ok, kare = kamera.read()
                 if not ok:
                     break
@@ -1106,9 +1183,9 @@ class SoforUygulamasi:
         self._kamera_imaj = self._onizleme_imaj
         if self.oynatiliyor:
             self.kamera_durum.configure(text="Video · YOLO", text_color=RENK["green"])
-        elif self.video_dosyasi:
-            self.kamera_durum.configure(text="Hazır (Başlat'a basın)", text_color=RENK["amber"])
         else:
+            # Kare geliyorsa kamera gerçekten canlıdır; seçili video yalnızca
+            # hazır bekliyor olabilir.
             self.kamera_durum.configure(text="Canlı", text_color=RENK["green"])
 
 
@@ -1419,6 +1496,7 @@ class SoforUygulamasi:
             # web: bipCal(1, 880) — kullanıcı hareketiyle gelen onay sesi.
             tek_bip(SES_ACILIS_BIP_FREKANSI, UYARI_BIP_SURE_MS)
             if self.oynatiliyor and self.video_dosyasi:
+                self.video_ses.ses_seviyesi_ayarla(self._video_ses_seviyesi())
                 self.video_ses.baslat(self.video_dosyasi)
         else:
             konusma_durdur()  # web: speechSynthesis.cancel()

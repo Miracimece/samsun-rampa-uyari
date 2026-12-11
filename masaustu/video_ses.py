@@ -26,6 +26,8 @@ VLC_SECENEKLERI = (
     "--repeat",
 )
 
+VARSAYILAN_SES = 100
+
 
 class VideoSes:
     """Tek video dosyası için VLC ses oynatıcısını yönetir."""
@@ -34,10 +36,26 @@ class VideoSes:
         self._oznek: Any = None
         self._oynatici: Any = None
         self._dosya: str | None = None
+        self._ses_seviyesi = VARSAYILAN_SES
 
     @property
     def kullanilabilir(self) -> bool:
         return vlc is not None
+
+    @property
+    def ses_seviyesi(self) -> int:
+        return self._ses_seviyesi
+
+    def ses_seviyesi_ayarla(self, seviye: int) -> int:
+        """Video sesini 0–100 arasında ayarlar; 0 sessiz demektir."""
+        seviye = max(0, min(100, int(seviye)))
+        self._ses_seviyesi = seviye
+        if self._oynatici is not None:
+            try:
+                self._oynatici.audio_set_volume(seviye)
+            except Exception:
+                logger.warning("Video ses seviyesi uygulanamadı.", exc_info=True)
+        return seviye
 
     def _kur(self) -> bool:
         if self._oynatici is not None:
@@ -47,7 +65,7 @@ class VideoSes:
         try:
             self._oznek = vlc.Instance(*VLC_SECENEKLERI)
             self._oynatici = self._oznek.media_player_new()
-            self._oynatici.audio_set_volume(100)
+            self._oynatici.audio_set_volume(self._ses_seviyesi)
             return True
         except Exception:
             logger.warning("VLC ses oynatıcısı kurulamadı; video sessiz oynatılacak.")
@@ -62,7 +80,7 @@ class VideoSes:
             return False
         try:
             self._oynatici.set_media(self._oznek.media_new(str(dosya)))
-            self._oynatici.audio_set_volume(100)
+            self._oynatici.audio_set_volume(self._ses_seviyesi)
             self._oynatici.play()
             self._dosya = str(dosya)
             return True

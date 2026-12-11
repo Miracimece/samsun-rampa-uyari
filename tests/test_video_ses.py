@@ -99,12 +99,96 @@ def test_dosya_yoksa_ses_baslamaz(monkeypatch, tmp_path):
     assert ozne.oynatici.play_calls == 0
 
 
+def test_ses_seviyesi_ayarlanir_ve_baslatmada_korunur(monkeypatch, tmp_path):
+    dosya = tmp_path / "sandalye.mp4"
+    dosya.write_bytes(b"video")
+    ozne = SahteOzne()
+    monkeypatch.setattr(video_ses, "vlc", _sahte_vlc(ozne))
+
+    oynatici = video_ses.VideoSes()
+    assert oynatici.ses_seviyesi_ayarla(0) == 0
+    assert oynatici.ses_seviyesi == 0
+    assert oynatici.baslat(str(dosya)) is True
+    assert ozne.oynatici.volume == 0
+
+    assert oynatici.ses_seviyesi_ayarla(140) == 100
+    assert ozne.oynatici.volume == 100
+
+
+def test_video_sesi_dugmesi_yalnizca_videoyu_susturur():
+    class SahteVideoSes:
+        def __init__(self):
+            self.seviyeler = []
+
+        def ses_seviyesi_ayarla(self, seviye):
+            self.seviyeler.append(seviye)
+
+    class SahteDugme:
+        def __init__(self):
+            self.kwargs = {}
+
+        def configure(self, **kwargs):
+            self.kwargs.update(kwargs)
+
+    uyg = SimpleNamespace(
+        ses_acik=True,
+        video_sesi_acik=True,
+        oynatiliyor=True,
+        video_ses=SahteVideoSes(),
+        btn_video_ses=SahteDugme(),
+    )
+    uyg._video_ses_dugmesini_guncelle = lambda: (
+        sofor.SoforUygulamasi._video_ses_dugmesini_guncelle(uyg)
+    )
+    uyg._video_ses_seviyesi = lambda: (
+        100 if uyg.ses_acik and uyg.video_sesi_acik else 0
+    )
+
+    sofor.SoforUygulamasi._video_ses_degistir(uyg)
+    assert uyg.video_sesi_acik is False
+    assert uyg.video_ses.seviyeler == [0]
+    assert uyg.btn_video_ses.kwargs["text"] == "Sesi aç"
+
+    sofor.SoforUygulamasi._video_ses_degistir(uyg)
+    assert uyg.video_sesi_acik is True
+    assert uyg.video_ses.seviyeler == [0, 100]
+    assert uyg.btn_video_ses.kwargs["text"] == "Sesi kıs"
+
+
+def test_kameraya_don_videoyu_durdurup_kamerayi_baslatir():
+    olaylar = []
+
+    class SahteEtiket:
+        def configure(self, **kwargs):
+            pass
+
+    uyg = SimpleNamespace(
+        oynatiliyor=True,
+        ardisik_dogrulama=7,
+        _onizleme_imaj=object(),
+        kamera_etiketi=SahteEtiket(),
+        kamera_durum=SahteEtiket(),
+    )
+    uyg._oynatmayi_durdur = lambda: olaylar.append("durdur")
+    uyg._onizleme_metni = lambda metin, renk=None: olaylar.append(("metin", metin))
+    uyg._kamerayi_baslat = lambda: olaylar.append("kamera")
+
+    sofor.SoforUygulamasi._kameraya_don(uyg)
+
+    assert olaylar == ["durdur", ("metin", "Kamera açılıyor"), "kamera"]
+    assert uyg.oynatiliyor is False
+    assert uyg.ardisik_dogrulama == 0
+
+
 def test_ses_kapat_video_sesini_de_durdurur(monkeypatch):
     olaylar = []
 
     class SahteSes:
         def baslat(self, dosya: str) -> None:
             olaylar.append(("baslat", dosya))
+
+        def ses_seviyesi_ayarla(self, seviye: int) -> None:
+            olaylar.append(("seviye", seviye))
 
         def durdur(self) -> None:
             olaylar.append("durdur")
@@ -123,13 +207,14 @@ def test_ses_kapat_video_sesini_de_durdurur(monkeypatch):
         root=SimpleNamespace(after_cancel=lambda kimlik: None),
     )
     uyg._ses_dugmesini_guncelle = lambda: None
+    uyg._video_ses_seviyesi = lambda: 100
     monkeypatch.setattr(sofor, "ses_acik_kaydet", lambda deger: None)
     monkeypatch.setattr(sofor, "tek_bip", lambda *args: None)
     monkeypatch.setattr(sofor, "konusma_durdur", lambda: None)
 
     # False -> True: açılış bipi + oynatılıyorsa video sesi başlar.
     sofor.SoforUygulamasi._ses_degistir(uyg)
-    assert olaylar == [("baslat", "sandalye.mp4")]
+    assert olaylar == [("seviye", 100), ("baslat", "sandalye.mp4")]
 
     # True -> False: konuşma ve video sesi kesilir.
     sofor.SoforUygulamasi._ses_degistir(uyg)
