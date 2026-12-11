@@ -1,0 +1,23 @@
+{
+  "zaman": "2026-11-25T17:17:38.864571+00:00",
+  "baslangic_modeli": "yolo11n.pt",
+  "veri_yolu": "C:\\Users\\MİRAÇ\\Desktop\\rampa_veri_cok_sinif\\data.yaml",
+  "siniflar": [
+    "insan",
+    "tekerleklisandalye",
+    "engelli_araci",
+    "bebek_arabasi",
+    "market_arabasi"
+  ],
+  "epochs": 15,
+  "imgsz": 416,
+  "batch": 16,
+  "metrikler": {
+    "metrics/precision(B)": 0.708782,
+    "metrics/recall(B)": 0.296214,
+    "metrics/mAP50(B)": 0.318658,
+    "metrics/mAP50-95(B)": 0.182634,
+    "fitness": 0.182634
+  },
+  "en_iyi_agirlik": "C:\\Users\\MİRAÇ\\Desktop\\Kaynak Kodlar\\yolo\\runs\\cok_sinif_cpu\\weights\\best.pt"
+}

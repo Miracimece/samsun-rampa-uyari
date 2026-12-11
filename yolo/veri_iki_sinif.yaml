@@ -1,0 +1,6 @@
+# Mevcut Roboflow veri seti: 0=insan (red), 1=tekerleklisandalye (kabul).
+train: veri_setleri/deneme3/train/images
+val: veri_setleri/deneme3/valid/images
+
+nc: 2
+names: ['insan', 'tekerleklisandalye']
