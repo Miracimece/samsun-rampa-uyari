@@ -75,13 +75,22 @@ Arayüzler:
 YOLO istemcisi (kamera):
 
 ```bash
-python yolo/kamera_istemci.py
+python yolo/kamera_istemci.py --durak 25
 ```
 
-Test modu:
+`--durak`, tespitin kaydedileceği durağı seçer; verilmezse `DURAK_ID` ortam
+değişkeni, o da yoksa `4` (Canik Belediyesi) kullanılır. Durak listesini görmek
+için:
 
 ```bash
-python yolo/kamera_istemci.py --test
+python yolo/kamera_istemci.py --duraklar
+```
+
+Windows'ta `DURAKLAR.bat` aynı listeyi açar. Sesli uyarı, tespitin kaydedildiği
+durağın adını söyler. Test modu:
+
+```bash
+python yolo/kamera_istemci.py --test --durak 25
 ```
 
 Masaüstü kiosk:
@@ -95,7 +104,7 @@ python masaustu/sofor_masaustu.py
 | Method | Endpoint | Açıklama |
 |---|---|---|
 | GET | `/api/son-tespitler` | Son tespit kayıtları (`kaynak=tumu/gercek/simulasyon`) |
-| POST | `/api/tespit` | YOLO tespit kaydı oluşturur |
+| POST | `/api/tespit` | YOLO tespit kaydı oluşturur (SSE olayı `DurakAdi` ve `Plaka` taşır) |
 | POST | `/api/rampa-onay` | Şoför onay/red işlemini kaydeder |
 | GET | `/api/olaylar` | SSE canlı olay akışı |
 | GET | `/api/istatistikler` | Özet istatistikler |
@@ -120,7 +129,7 @@ backend/    FastAPI uygulaması, migration'lar, web arayüzleri
 yolo/       YOLO istemcisi, filtreler, eğitim/karşılaştırma araçları
 masaustu/   Windows kiosk şoför ekranı
 scripts/    Doğrulama ve tanı betikleri
-tests/      Pytest testleri
+tests/      Pytest testleri (90 test)
 best.pt     Aktif YOLO model ağırlığı
 ```
 

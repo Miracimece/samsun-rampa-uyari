@@ -76,12 +76,17 @@ Web ekranının yanına eklenen, kabinde çalışan tam ekran uygulamadır. Web 
 Sistemin "gözü"dür. Webcam veya video dosyasını kare kare işler:
 
 ```bash
-py -3.12 yolo/kamera_istemci.py --video "video.mp4" --dongu
+py -3.12 yolo/kamera_istemci.py --video "video.mp4" --dongu --durak 25
 ```
 
 - `--video` → dosyadan oynatır.
 - `--dongu` → video bitince başa döner (sunumda pencere kapanmasın diye).
+- `--durak` → tespitin kaydedileceği durağı seçer; verilmezse `DURAK_ID` ortam değişkeni, o da yoksa `4` kullanılır.
+- `--otobus` → araç kimliği (varsayılan `1`).
+- `--duraklar` → backend'deki durak listesini ID ve adla yazdırır.
 - `--sadece-goruntu` → API'ye yazmadan yalnızca YOLO penceresi gösterir (çift tespiti önlemek için).
+
+Her tespit, seçilen durağın kimliğiyle gönderilir; sesli uyarı da o durağın adını söyler. Windows'ta `DURAKLAR.bat` listeyi, `KAMERA_TESTI.bat` / `VIDEO_TESTI.bat` ise durak ID'sini sorarak çalıştırmayı kolaylaştırır.
 
 ---
 
@@ -117,9 +122,9 @@ Kamera / video karesi
               │
               ▼
    SSE "tespit" olayı  ──────────────►  /sofor + masaüstü kiosk
-                                              │
-                                    3 bip + "Durakta engelli
-                                    yolcu tespit edildi…"
+   {LogID, DurakID, DurakAdi, Plaka}          │
+                                    3 bip + "<durak adı> durağında
+                                    engelli yolcu bekliyor…"
                                               │
                                         Şoför kararı
                                        ┌──────┴──────┐
@@ -184,9 +189,9 @@ Sadece bu dört kapıyı geçen kutu **çizilir** ve API'ye gönderilir. Yani ek
 
 1. **3 kısa bip** (web: `bipCal`, masaüstü: `winsound`)
 2. Kısa bir gecikme
-3. **Türkçe konuşma:** "Durakta engelli yolcu tespit edildi, rampa hazırlanıyor."
+3. **Türkçe konuşma:** "Dikkat! *durak adı* durağında engelli yolcu bekliyor. Şoför ekranında onay bekleniyor."
 
-Konuşma, Windows Edge'in `speechSynthesis` motoruyla `tr-TR` dilinde üretilir. Masaüstü bunun için görünmez bir Edge penceresi (`ses.html`) açar; ek paket gerekmez.
+Konuşmadaki durak adı, tespitin kaydedildiği durağa göredir; SSE `tespit` olayı `DurakAdi` alanını taşır. Konuşma, Windows Edge'in `speechSynthesis` motoruyla `tr-TR` dilinde üretilir. Masaüstü bunun için görünmez bir Edge penceresi (`ses.html`) açar; ek paket gerekmez.
 
 - **Web'de ses varsayılan olarak kapalıdır**; şoför düğmeyle açar.
 - **Masaüstünde varsayılan olarak açıktır** ve tercih `%APPDATA%\SamsunRampa\sofor_config.json` içinde saklanır.
@@ -317,12 +322,13 @@ Yeni model, eski modele göre **+72 doğru tespit** yaparken yanlış kabulü 2 
 
 ```bash
 py -3.12 -m pytest -q tests
-# 77 passed
+# 90 passed
 ```
 
-- 77 testin tamamı geçiyor (API, filo, masaüstü, olay bus, video ses, YOLO filtre, simülasyon repository ve uçtan uca simülasyon akışı).
+- 90 testin tamamı geçiyor (API, filo, kamera durak seçimi, masaüstü, olay bus, video ses, YOLO filtre, simülasyon repository ve uçtan uca simülasyon akışı).
 - `compileall` hatasız.
 - Simülasyon testleri SQL Server'a dokunmaz; `tests/conftest.py` içindeki sahte bağlantı kullanılır.
+- Test fixture'ında durak adları sentetiktir; gerçek adlar canlı DB doğrulamasında kontrol edilir.
 - Uçtan uca doğrulama: `py -3.12 scripts/rampa_ucdan_uca_dogrula.py`
   - `sse=ONAY_TALEBI LogID=100`
   - `rampa=ACILDI`
@@ -346,7 +352,7 @@ Bunları sunumda açıkça söylemek projenin güvenilirliğini artırır:
 4. **Model tek kamera açısına bağlı.** Telefonda sandalye karede ~280 px'e küçülünce güven %77–78'e düşer ve %80 eşiğinde reddedilir; testlerde `MIN_GUVEN` düşürülebilir.
 5. **Fiziksel ses testi yapılmadı.** Web ve masaüstünün ses ritmi kod düzeyinde aynı; gerçek hoparlörde eşzamanlı test edilmedi.
 6. **Sürükle-bırak yok.** `tkinterdnd2` kurulu olmadığı için videolar "Video seç" düğmesiyle alınır.
-7. **VoiceStudio henüz entegre değil.** Kurulum dosyası indirildi ve doğrulandı; Türkçe WAV üretilip ses kaynağı anahtarı eklenecek. Beğenilmezse Edge sesine geri dönülebilecek. Bip sesleri değişmeyecek.
+7. **VoiceStudio henüz uygulamaya bağlı değil.** VoiceStudio kuruldu; dört kadın ses profili denendi ve **Zarif Kadın** (`09e84c67`, hız `0.90`) aday olarak seçildi. Örnek: `C:\Users\MİRAÇ\Desktop\ses_deneme_zarif_90.wav`. Uygulama şu an Edge `speechSynthesis` kullanıyor; VoiceStudio modelinin lisansı CC-BY-NC (ticari olmayan) olduğu için entegrasyon ayrıca değerlendirilmeli.
 8. **Simülasyon Merkezi de auth'suzdur ve tek süreç varsayar.** Oturum durumu bellekte tutulur; SSE ve zamanlayıcılar aynı süreçte çalışır. Birden çok uvicorn worker'ı veya farklı makineden erişim için Redis/DB tabanlı bir yayın katmanı gerekir.
 
 ---
@@ -364,7 +370,7 @@ Bunları sunumda açıkça söylemek projenin güvenilirliğini artırır:
 
 - [ ] Backend 8000'de ayakta (`/api/saglik` → `ok`)
 - [ ] Kiosk açık, doğru plaka seçili
-- [ ] Video istemcisi `--dongu` ile çalışıyor
+- [ ] Video istemcisi `--dongu` ile çalışıyor ve doğru `--durak` seçili
 - [ ] Edge'de `/sofor` açık
 - [ ] Ses düğmesi açık, hoparlör sesi duyuluyor
 - [ ] Bekleyen log sayısı kontrol edildi (sunumda karışıklık olmasın)
