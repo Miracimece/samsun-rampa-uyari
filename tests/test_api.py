@@ -37,6 +37,44 @@ def test_yuzde_skor_donusume_ugramaz(client, conn):
     assert conn.kayitlar[1]["YoloGuvenSkoru"] == 87.5
 
 
+def test_tespit_olayi_durak_adini_tasir(client, monkeypatch):
+    import main as backend_main
+
+    olaylar = []
+    monkeypatch.setattr(
+        backend_main.olay_bus,
+        "yayinla",
+        lambda tur, veri: olaylar.append((tur, veri)),
+    )
+
+    cevap = client.post("/api/tespit", json=TESPIT)
+    assert cevap.status_code == 201
+
+    tur, veri = olaylar[-1]
+    assert tur == "tespit"
+    assert veri["DurakID"] == 4
+    assert veri["DurakAdi"] == "Canik Belediyesi"
+    assert veri["Plaka"] == "55 SBB 011"
+
+
+def test_baska_durak_icin_dogru_ad_yayinlanir(client, monkeypatch):
+    import main as backend_main
+
+    olaylar = []
+    monkeypatch.setattr(
+        backend_main.olay_bus,
+        "yayinla",
+        lambda tur, veri: olaylar.append((tur, veri)),
+    )
+
+    cevap = client.post("/api/tespit", json={**TESPIT, "DurakID": 1})
+    assert cevap.status_code == 201
+
+    _, veri = olaylar[-1]
+    assert veri["DurakID"] == 1
+    assert veri["DurakAdi"] == "Atatürk Caddesi"
+
+
 def test_gecersiz_skor_red_edilir(client):
     cevap = client.post("/api/tespit", json={**TESPIT, "YoloGuvenSkoru": 101})
     assert cevap.status_code == 422

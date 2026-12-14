@@ -101,6 +101,29 @@ def test_bilinmeyen_senaryo_422(sim_client):
     assert cevap.status_code == 422
 
 
+def test_simulasyon_tespit_olayi_durak_adini_tasir(sim_client, monkeypatch):
+    import olay_bus
+
+    olaylar = []
+
+    async def sahte_yayinla(tur, veri):
+        olaylar.append((tur, veri))
+
+    monkeypatch.setattr(olay_bus, "_yayinla", sahte_yayinla)
+
+    baslat = _baslat(sim_client, DurakID=1, IdempotencyKey="durak-1")
+    assert baslat.status_code == 201
+    sim_id = baslat.json()["SimulasyonID"]
+
+    _durum_bekle(sim_client, sim_id, {"WAITING_DRIVER"})
+
+    tespitler = [veri for tur, veri in olaylar if tur == "tespit"]
+    assert tespitler, "tespit olayı yayınlanmadı"
+    assert tespitler[-1]["DurakID"] == 1
+    assert tespitler[-1]["DurakAdi"] == "Atatürk Caddesi"
+    assert tespitler[-1]["Plaka"] == "55 SBB 011"
+
+
 def test_dusuk_guven_skoru_422(sim_client):
     cevap = _baslat(sim_client, GuvenSkoru=0.5)
     assert cevap.status_code == 422

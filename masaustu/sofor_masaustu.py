@@ -1289,11 +1289,22 @@ class SoforUygulamasi:
             return
         if int(olay.get("OtobusID", -1)) != self.secili_id:
             return
+        log: dict[str, Any] | None = None
         try:
             loglar = son_tespitleri_getir()
+            log = bekleyen_tespit(loglar, self._secili_plaka())
         except requests.RequestException:
-            return
-        log = bekleyen_tespit(loglar, self._secili_plaka())
+            log = None
+        if log is None and olay.get("DurakAdi"):
+            # Liste isteği başarısız olsa bile olay doğru durağı taşıdığı için
+            # sesli uyarı "Canik Belediyesi" gibi sabit bir ada düşmez.
+            log = {
+                "LogID": olay.get("LogID"),
+                "DurakAdi": olay.get("DurakAdi"),
+                "Plaka": olay.get("Plaka") or self._secili_plaka(),
+                "YoloGuvenSkoru": olay.get("YoloGuvenSkoru", 0),
+                "TespitZamani": "",
+            }
         if log and (self.aktif_log is None or log["LogID"] != self.aktif_log["LogID"]):
             self._talep_goster(log)
 
@@ -1316,8 +1327,8 @@ class SoforUygulamasi:
             "bekliyor", "Engelli yolcu tespit edildi",
             "Rampayı açmak için onay verin.",
         )
-        self.detay_etiketleri["Durak"].configure(text=str(log.get("DurakAdi", "—")))
-        self.detay_etiketleri["Plaka"].configure(text=str(log.get("Plaka", "—")))
+        self.detay_etiketleri["Durak"].configure(text=str(log.get("DurakAdi") or "—"))
+        self.detay_etiketleri["Plaka"].configure(text=str(log.get("Plaka") or "—"))
         self.detay_etiketleri["Guven"].configure(
             text="%" + format(float(log.get("YoloGuvenSkoru", 0)), ".1f")
         )
@@ -1329,7 +1340,7 @@ class SoforUygulamasi:
         self.btn_hayir.configure(state="normal")
         if self.ses_acik:
             self._ses_caliyor_goster()
-            uyari_sesi(str(log.get("DurakAdi", "—")))
+            uyari_sesi(str(log.get("DurakAdi") or "—"))
         self._one_cikar()
         if OTOMATIK_ONAY:
             self.root.after(600, lambda: self.onay_gonder(True))

@@ -9,5 +9,9 @@ if "%VIDEO%"=="" (
   pause
   exit /b 1
 )
-py -3.12 yolo/kamera_istemci.py --video "%VIDEO%"
+echo Duraklari listelemek icin: py -3.12 yolo/kamera_istemci.py --duraklar
+set DURAK_ID=
+set /p DURAK_ID=Durak ID (bos = 4 / Canik Belediyesi): 
+if "%DURAK_ID%"=="" set DURAK_ID=4
+py -3.12 yolo/kamera_istemci.py --video "%VIDEO%" --durak %DURAK_ID%
 pause

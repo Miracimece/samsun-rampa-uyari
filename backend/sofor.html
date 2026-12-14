@@ -709,7 +709,7 @@
             document.getElementById('bekleyenAciklama').textContent = simulasyon
                 ? 'Sanal rampa fazını başlatmak için onay verin veya talebi reddedin. Bu işlem fiziksel donanımı hareket ettirmez.'
                 : 'Yolcuya güvenli hizmet vermek için rampayı açabilir veya talebi reddedebilirsiniz.';
-            document.getElementById('detayDurak').textContent = tespit.DurakAdi;
+            document.getElementById('detayDurak').textContent = tespit.DurakAdi || '—';
             document.getElementById('detayPlaka').textContent = tespit.Plaka;
             document.getElementById('detayGuven').textContent = '%' + Number(tespit.YoloGuvenSkoru).toFixed(1);
             document.getElementById('detaylar').style.visibility = 'visible';

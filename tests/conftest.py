@@ -105,6 +105,12 @@ class FakeCursor:
             if kayit is not None:
                 self._tek = (kayit["OnayDurumu"],)
 
+        elif s.startswith("SELECT D.DURAKADI, O.PLAKA FROM DURAKLAR"):
+            self._tek = (
+                "Canik Belediyesi" if params[0] == 4 else "Atatürk Caddesi",
+                "55 SBB 011" if params[1] == 1 else "55 SBB 002",
+            )
+
         elif s.startswith("SELECT TOP 10"):
             self._tum = [
                 SimpleNamespace(

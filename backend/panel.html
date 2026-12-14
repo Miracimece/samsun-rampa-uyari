@@ -1223,8 +1223,9 @@
             bipCal(3, 1000);
             if ('speechSynthesis' in window) {
                 window.speechSynthesis.cancel();
+                const durak = tespit.DurakAdi || 'ilgili';
                 const konusma = new SpeechSynthesisUtterance(
-                    'Dikkat! ' + tespit.DurakAdi + ' durağında engelli yolcu bekliyor. Şoför ekranında onay bekleniyor.'
+                    'Dikkat! ' + durak + ' durağında engelli yolcu bekliyor. Şoför ekranında onay bekleniyor.'
                 );
                 konusma.lang = 'tr-TR';
                 konusma.rate = 0.95;
@@ -1470,7 +1471,13 @@
                     const veri = JSON.parse(olay.data);
                     await loglariGetir();
                     if (sonLoglar.length && sonLoglar[0].LogID === veri.LogID) {
-                        rampaUyariModunaGec(sonLoglar[0]);
+                        // Olay artık durak adını da taşıyor; liste gecikirse
+                        // sesli uyarı yine doğru durağı söyler.
+                        rampaUyariModunaGec({
+                            ...sonLoglar[0],
+                            DurakAdi: sonLoglar[0].DurakAdi || veri.DurakAdi,
+                            Plaka: sonLoglar[0].Plaka || veri.Plaka
+                        });
                     }
                 } catch (err) {
                     console.error('Canlı tespit işlenemedi:', err);

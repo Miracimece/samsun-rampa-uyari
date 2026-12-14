@@ -228,13 +228,36 @@ def test_kisa_bip_tek_beep_ve_konusma_yok(monkeypatch):
     assert beep_calls == [(1000, 250)]
 
 
+def test_tespit_olayi_liste_alınamazsa_olaydaki_durak_adini_kullanir(monkeypatch):
+    import masaustu.sofor_masaustu as modul
+
+    gosterilen = []
+    uyg = SimpleNamespace(
+        secili_id=1,
+        aktif_log=None,
+        _secili_plaka=lambda: "55 SBB 011",
+        _talep_goster=lambda log: gosterilen.append(log),
+    )
+    monkeypatch.setattr(modul, "son_tespitleri_getir", lambda: [])
+
+    modul.SoforUygulamasi._tespit_olayi(
+        uyg,
+        '{"LogID": 5, "OtobusID": 1, "DurakAdi": "Atatürk Caddesi", '
+        '"Plaka": "55 SBB 011", "YoloGuvenSkoru": 0.9}',
+    )
+
+    assert gosterilen and gosterilen[0]["DurakAdi"] == "Atatürk Caddesi"
+    assert gosterilen[0]["Plaka"] == "55 SBB 011"
+
+
 def test_web_ve_masaustu_uyari_parametreleri_ayni():
     panel = (ROOT / "backend" / "panel.html").read_text(encoding="utf-8")
 
     assert "bipCal(3, 1000)" in panel
     assert "osc.stop(baslangic + 0.18)" in panel
+    assert "const durak = tespit.DurakAdi || 'ilgili';" in panel
     assert (
-        "'Dikkat! ' + tespit.DurakAdi + ' durağında engelli yolcu bekliyor. "
+        "'Dikkat! ' + durak + ' durağında engelli yolcu bekliyor. "
         "Şoför ekranında onay bekleniyor.'"
     ) in panel
     assert (UYARI_BIP_SAYISI, UYARI_BIP_FREKANSI, UYARI_BIP_SURE_MS) == (3, 1000, 180)

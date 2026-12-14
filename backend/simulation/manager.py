@@ -219,7 +219,9 @@ class SimulasyonYoneticisi:
                 {
                     "LogID": motor.oturum.log_id,
                     "DurakID": motor.oturum.durak_id,
+                    "DurakAdi": motor.oturum.durak_adi,
                     "OtobusID": motor.oturum.otobus_id,
+                    "Plaka": motor.oturum.plaka,
                     "YoloGuvenSkoru": motor.oturum.guven_skoru,
                     "Kaynak": repo.KAYNAK_SIMULASYON,
                 },

@@ -43,6 +43,33 @@ def _simulasyon_kararini_ilet(log_id: int, onay: bool) -> None:
         logger.exception("Simülasyon kararı iletilemedi (LogID=%s)", log_id)
 
 
+def _tespit_bilgisi(
+    conn: pyodbc.Connection, durak_id: int, otobus_id: int
+) -> tuple[str | None, str | None]:
+    """Tespit olayına durak adı ve plaka ekler.
+
+    Sesli uyarı olayın kendisinden doğru durağı okuyabilsin diye ad yayında
+    taşınır; arayüzler ayrıca `/api/son-tespitler` çağırmak zorunda kalmaz.
+    """
+    imlec = conn.cursor()
+    try:
+        imlec.execute(
+            "SELECT d.DurakAdi, o.Plaka FROM Duraklar AS d, Otobusler AS o "
+            "WHERE d.DurakID = ? AND o.OtobusID = ?",
+            durak_id,
+            otobus_id,
+        )
+        satir = imlec.fetchone()
+        if satir is None:
+            return None, None
+        return str(satir[0]), str(satir[1])
+    except pyodbc.Error:
+        logger.warning("Tespit olayı için durak/plaka okunamadı", exc_info=True)
+        return None, None
+    finally:
+        imlec.close()
+
+
 BASE_DIR = Path(__file__).resolve().parent
 PANEL_HTML_PATH = BASE_DIR / "panel.html"
 RAPOR_HTML_PATH = BASE_DIR / "rapor.html"
@@ -171,12 +198,15 @@ def tespit_kaydet(veri: TespitIstek, conn: pyodbc.Connection = Depends(get_db)):
         yeni_log_id = int(cursor.fetchone()[0])
         conn.commit()
 
+        durak_adi, plaka = _tespit_bilgisi(conn, veri.DurakID, veri.OtobusID)
         olay_bus.yayinla(
             "tespit",
             {
                 "LogID": yeni_log_id,
                 "DurakID": veri.DurakID,
+                "DurakAdi": durak_adi,
                 "OtobusID": veri.OtobusID,
+                "Plaka": plaka,
                 "YoloGuvenSkoru": skor_kaydedilecek,
             },
         )

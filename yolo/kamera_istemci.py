@@ -19,8 +19,80 @@ MODEL_YOLU = os.getenv("YOLO_MODEL") or next(
 )
 
 API_URL = os.getenv("API_URL", "http://127.0.0.1:8000/api/tespit")
-DURAK_ID = int(os.getenv("DURAK_ID", "4"))
-OTOBUS_ID = int(os.getenv("OTOBUS_ID", "1"))
+VARSAYILAN_DURAK_ID = 4
+VARSAYILAN_OTOBUS_ID = 1
+DURAK_ID = int(os.getenv("DURAK_ID", str(VARSAYILAN_DURAK_ID)))
+OTOBUS_ID = int(os.getenv("OTOBUS_ID", str(VARSAYILAN_OTOBUS_ID)))
+
+
+def _arg_degeri(argv: list[str], ad: str) -> str | None:
+    """`--ad deger` biçimindeki seçeneğin değerini döndürür."""
+    if ad not in argv:
+        return None
+    indeks = argv.index(ad)
+    if indeks + 1 >= len(argv):
+        raise SystemExit(f"[HATA] {ad} için bir değer verin.")
+    return argv[indeks + 1]
+
+
+def durak_otobus_coz(argv: list[str] | None = None) -> tuple[int, int]:
+    """Durak/otobüs kimliğini çözer: komut satırı > ortam değişkeni > varsayılan.
+
+    Sesli uyarının doğru durağı söyleyebilmesi için her tespit, gerçekten
+    seçilen durağın kimliğiyle gönderilmelidir.
+    """
+    argv = list(sys.argv[1:] if argv is None else argv)
+    durak = _arg_degeri(argv, "--durak")
+    otobus = _arg_degeri(argv, "--otobus")
+    try:
+        durak_id = (
+            int(durak)
+            if durak is not None
+            else int(os.getenv("DURAK_ID", str(VARSAYILAN_DURAK_ID)))
+        )
+        otobus_id = (
+            int(otobus)
+            if otobus is not None
+            else int(os.getenv("OTOBUS_ID", str(VARSAYILAN_OTOBUS_ID)))
+        )
+    except ValueError as hata:
+        raise SystemExit(f"[HATA] Durak/otobüs kimliği sayı olmalı: {hata}") from hata
+    if durak_id <= 0 or otobus_id <= 0:
+        raise SystemExit("[HATA] Durak ve otobüs kimliği 0'dan büyük olmalı.")
+    return durak_id, otobus_id
+
+
+def _api_kok() -> str:
+    """API_URL'den sunucu kökünü üretir (örn. http://127.0.0.1:8000)."""
+    return API_URL.rsplit("/api/", 1)[0]
+
+
+def durak_adi_getir(durak_id: int) -> str:
+    """Seçili durağın adını API'den alır; ulaşılamazsa boş döner."""
+    try:
+        cevap = requests.get(_api_kok() + "/api/duraklar", timeout=3)
+        cevap.raise_for_status()
+        for durak in cevap.json():
+            if int(durak.get("DurakID", -1)) == int(durak_id):
+                return str(durak.get("DurakAdi", ""))
+    except (requests.RequestException, ValueError, TypeError):
+        pass
+    return ""
+
+
+def duraklari_yazdir() -> None:
+    """Kullanıcının doğru durak kimliğini seçebilmesi için listeyi basar."""
+    try:
+        cevap = requests.get(_api_kok() + "/api/duraklar", timeout=5)
+        cevap.raise_for_status()
+    except requests.RequestException as e:
+        print(f"[HATA] Durak listesi alınamadı: {e}")
+        raise SystemExit(1) from e
+    print("Duraklar (ID — Ad — İlçe):")
+    for durak in cevap.json():
+        ilce = durak.get("KonumIlce")
+        ek = f"  ({ilce})" if ilce else ""
+        print(f"{int(durak['DurakID']):>4}  {durak.get('DurakAdi', '')}{ek}")
 # Karar zinciri tek kaynakta tutulur; backend simülasyonu da aynı filtreleri kullanır.
 # Script olarak doğrudan çalıştırıldığında `yolo` paketi sys.path'te olmayabilir.
 try:
@@ -163,6 +235,16 @@ def gorselden_test(gorsel_yolu):
 
 
 def main():
+    global DURAK_ID, OTOBUS_ID
+    if "--duraklar" in sys.argv:
+        duraklari_yazdir()
+        return
+
+    # Her tespit doğru durağa yazılsın: --durak > DURAK_ID > 4.
+    DURAK_ID, OTOBUS_ID = durak_otobus_coz(sys.argv[1:])
+    durak_adi = durak_adi_getir(DURAK_ID)
+    durak_etiketi = durak_adi or f"Durak {DURAK_ID}"
+
     if "--test" in sys.argv:
         test_istegi_gonder()
         return
@@ -180,7 +262,7 @@ def main():
     print("=" * 60)
     print(f"Model Yolu       : {MODEL_YOLU}")
     print(f"API Adresi       : {API_URL}")
-    print(f"Durak ID         : {DURAK_ID}")
+    print(f"Durak            : {DURAK_ID} — {durak_etiketi}")
     print(f"Otobüs ID        : {OTOBUS_ID}")
     print(f"Min. Güven       : %{MIN_GUVEN*100:.0f} (model öneri eşiği: %{MODEL_CONF*100:.0f})")
     print(f"Kutu alanı       : %{MIN_ALAN_ORANI*100:.1f}–%{MAX_ALAN_ORANI*100:.0f}")
@@ -338,7 +420,7 @@ def main():
             cv2.putText(gosterim_kare, elenen_text, (10, 120),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 140, 255), 2)
 
-            cv2.imshow("Engelli Yolcu Tespit (Cikmak icin 'q')", gosterim_kare)
+            cv2.imshow(f"Engelli Yolcu Tespit — {durak_etiketi} (Cikmak icin 'q')", gosterim_kare)
             if cv2.waitKey(1) & 0xFF == ord("q"):
                 print("\nKullanıcı tarafından çıkış yapıldı.")
                 break
