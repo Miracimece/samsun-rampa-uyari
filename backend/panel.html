@@ -1095,7 +1095,7 @@
                             <label class="form-label" for="inputGuven">
                                 YOLO Güven Skoru <span>(0.50 – 1.00)</span>
                             </label>
-                            <input type="number" id="inputGuven" class="form-control" min="0.50" max="1.00" step="0.01" value="0.95" required>
+                            <input type="number" id="inputGuven" class="form-control" min="0.80" max="1.00" step="0.01" value="0.95" required>
                         </div>
 
                         <button type="submit" class="btn-trigger" id="btnGonder">
@@ -1156,7 +1156,9 @@
 
     
     <script>
-        let sonGorulenLogID = 0;
+        let panelSira = 0;
+        let bekleyenKimlikler = new Set();
+        let sonKarar = null;
         let sonLoglar = [];
         let samulasVerisi = null;
         let otobuslerList = [];
@@ -1186,6 +1188,7 @@
         // Metin ve ritim değiştirilirse iki dosya birlikte güncellenmelidir.
         let sesAcik = false;
         let sesBaglami = null;
+        let konusmaZamanlayici = null;
 
         function sesDegistir() {
             sesAcik = !sesAcik;
@@ -1199,6 +1202,9 @@
                 if (sesBaglami.state === 'suspended') sesBaglami.resume();
                 bipCal(1, 880);
                 bildirimGoster('success', 'Sesli Uyarı Açık', 'Tespit olduğunda sesli bildirim verilecek.');
+            } else {
+                clearTimeout(konusmaZamanlayici);
+                if ('speechSynthesis' in window) window.speechSynthesis.cancel();
             }
         }
 
@@ -1222,6 +1228,7 @@
             if (!sesAcik) return;
             bipCal(3, 1000);
             if ('speechSynthesis' in window) {
+                clearTimeout(konusmaZamanlayici);
                 window.speechSynthesis.cancel();
                 const durak = tespit.DurakAdi || 'ilgili';
                 const konusma = new SpeechSynthesisUtterance(
@@ -1229,7 +1236,9 @@
                 );
                 konusma.lang = 'tr-TR';
                 konusma.rate = 0.95;
-                setTimeout(() => window.speechSynthesis.speak(konusma), 1000);
+                konusmaZamanlayici = setTimeout(() => {
+                    if (sesAcik) window.speechSynthesis.speak(konusma);
+                }, 1000);
             }
         }
 
@@ -1325,11 +1334,35 @@
         }
 
         async function loglariGetir() {
+            const sira = ++panelSira;
             try {
-                const res = await fetch('/api/son-tespitler');
-                if (!res.ok) throw new Error('Loglar alınamadı (HTTP ' + res.status + ')');
-                const loglar = await res.json();
-                sonLoglar = loglar || [];
+                const [loglar, bekleyen, sayi] = await Promise.all([
+                    '/api/son-tespitler', '/api/son-tespitler?bekleyen=true', '/api/tespit-sayisi'
+                ].map(async url => {
+                    const r = await fetch(url);
+                    if (!r.ok) throw new Error('Panel verisi alınamadı');
+                    return r.json();
+                }));
+                if (sira !== panelSira) return;
+                sonLoglar = loglar;
+                document.getElementById('metricToplam').textContent = sayi.toplam;
+                const yeni = bekleyen.filter(t => !bekleyenKimlikler.has(t.LogID));
+                if (bekleyen.length) {
+                    rampaUyariModunaGec(bekleyen[0], bekleyen.length);
+                    for (const t of yeni.reverse()) {
+                        bildirimGoster('danger', 'Rampa Talebi', t.DurakAdi + ' - ' + t.Plaka);
+                    }
+                    if (yeni.length) sesliUyariCal(bekleyen[0]);
+                } else if (sonKarar) {
+                    onaySonucuGoster(sonKarar);
+                } else if (bekleyenKimlikler.size) {
+                    document.getElementById('statusBanner').className = 'status-banner';
+                    document.getElementById('statusTitle').textContent = 'Bekleyen talep yok';
+                    for (const id of ['statusDesc','statusBadge','statusIcon'])
+                        document.getElementById(id).textContent = '';
+                }
+                sonKarar = null;
+                bekleyenKimlikler = new Set(bekleyen.map(t => t.LogID));
 
                 if (sonLoglar.length === 0) {
                     document.getElementById('tabloGovde').innerHTML = `
@@ -1341,16 +1374,8 @@
                     return;
                 }
 
-                const enYeni = sonLoglar[0];
-                document.getElementById('metricToplam').textContent = enYeni.LogID;
-
                 const ortGuven = sonLoglar.reduce((toplam, l) => toplam + Number(l.YoloGuvenSkoru), 0) / sonLoglar.length;
                 document.getElementById('metricGuven').textContent = '%' + ortGuven.toFixed(1);
-
-                if (sonGorulenLogID !== 0 && enYeni.LogID > sonGorulenLogID) {
-                    rampaUyariModunaGec(enYeni);
-                }
-                sonGorulenLogID = Math.max(sonGorulenLogID, enYeni.LogID);
 
                 const tbody = document.getElementById('tabloGovde');
                 tbody.innerHTML = sonLoglar.map(item => {
@@ -1361,9 +1386,9 @@
                                      zaman.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 
                     const durum = Number(item.OnayDurumu ?? 0);
-                    const kaynakRozet = Number(item.Kaynak) === 2
-                        ? '<span class="kaynak-rozet simulasyon" title="Yazılımsal simülasyon kaydı">SİM</span>'
-                        : '<span class="kaynak-rozet" title="Gerçek YOLO tespiti">GERÇEK</span>';
+                    const kaynakRozet = '<span class="kaynak-rozet ' +
+                        (item.Kaynak === 1 ? 'gercek' : 'simulasyon') + '">' +
+                        (['','GERÇEK','SİM','MANUEL','VİDEO'][item.Kaynak] || '?') + '</span>';
                     let durumIcerik = `
                         <span class="badge-ramp bekliyor">
                             <span class="material-icons-round" style="font-size:14px;">schedule</span>
@@ -1375,6 +1400,8 @@
                             <span class="material-icons-round" style="font-size:14px;">check_circle</span>
                             <span>RAMPA AÇILDI</span>
                         </span>`;
+                    } else if (item.SistemKapatti) {
+                        durumIcerik = 'OTOMATİK KAPANDI';
                     } else if (durum === 2) {
                         durumIcerik = `
                         <span class="badge-ramp reddedildi">
@@ -1406,7 +1433,7 @@
             }
         }
 
-        function rampaUyariModunaGec(tespit) {
+        function rampaUyariModunaGec(tespit, adet) {
             const banner = document.getElementById('statusBanner');
             const icon = document.getElementById('statusIcon');
             const title = document.getElementById('statusTitle');
@@ -1415,12 +1442,10 @@
 
             banner.className = 'status-banner active-ramp';
             icon.innerHTML = '<span class="material-icons-round">warning</span>';
-            title.textContent = 'DİKKAT: ENGELLİ YOLCU BEKLİYOR!';
+            title.textContent = ({2:'SİMÜLASYON',3:'MANUEL TEST',4:'VİDEO TESTİ'})[tespit.Kaynak]
+                || 'DİKKAT: ENGELLİ YOLCU BEKLİYOR!';
             desc.innerHTML = `<strong>${tespit.DurakAdi}</strong> durağında tekerlekli sandalye tespit edildi. <strong>${tespit.Plaka}</strong> için rampa talebi oluşturuldu; onay işlemi şoför ekranında yapılır.`;
-            badge.textContent = 'ŞOFÖR ONAYI BEKLENİYOR';
-
-            bildirimGoster('danger', 'Rampa Talebi Oluşturuldu', `${tespit.DurakAdi} — ${tespit.Plaka}`);
-            sesliUyariCal(tespit);
+            badge.textContent = adet + ' TALEP BEKLİYOR';
         }
 
         function onaySonucuGoster(sonuc) {
@@ -1431,6 +1456,14 @@
             const desc = document.getElementById('statusDesc');
             const badge = document.getElementById('statusBadge');
 
+            if (sonuc.SistemKapatti) {
+                banner.className = 'status-banner';
+                icon.textContent = '';
+                title.textContent = 'TALEP OTOMATİK KAPANDI';
+                desc.textContent = sonuc.mesaj;
+                badge.textContent = 'KAPANDI';
+                return;
+            }
             banner.className = 'status-banner ' + (onaylandi ? 'onaylandi' : 'reddedildi');
             icon.innerHTML = `<span class="material-icons-round">${onaylandi ? 'accessible_forward' : 'block'}</span>`;
             title.textContent = onaylandi ? 'RAMPA AÇILDI (SİMÜLASYON)' : 'ONAY REDDEDİLDİ';
@@ -1440,18 +1473,6 @@
             badge.textContent = onaylandi ? 'RAMPA AÇILDI' : 'ONAY REDDEDİLDİ';
             bildirimGoster('success', 'Şoför Yanıtı Alındı', sonuc.mesaj || 'Onay durumu güncellendi.');
             bipCal(onaylandi ? 2 : 1, onaylandi ? 660 : 320);
-        }
-
-        async function ilkSenkronizasyon() {
-            const res = await fetch('/api/son-tespitler');
-            const loglar = await res.json();
-            sonLoglar = loglar || [];
-            sonGorulenLogID = sonLoglar.length ? sonLoglar[0].LogID : 0;
-            await loglariGetir();
-            // Restore an outstanding confirmation request after a page reload.
-            if (sonLoglar.length && Number(sonLoglar[0].OnayDurumu ?? 0) === 0) {
-                rampaUyariModunaGec(sonLoglar[0]);
-            }
         }
 
         function canliBaglantiyiBaslat() {
@@ -1464,33 +1485,13 @@
                 const etiket = document.getElementById('baglantiDurumu');
                 etiket.textContent = 'CANLI: BAĞLI';
                 etiket.classList.add('canli');
-                ilkSenkronizasyon().catch(err => console.error('İlk senkronizasyon başarısız:', err));
+                loglariGetir().catch(err => console.error('İlk senkronizasyon başarısız:', err));
             });
-            sse.addEventListener('tespit', async (olay) => {
-                try {
-                    const veri = JSON.parse(olay.data);
-                    await loglariGetir();
-                    if (sonLoglar.length && sonLoglar[0].LogID === veri.LogID) {
-                        // Olay artık durak adını da taşıyor; liste gecikirse
-                        // sesli uyarı yine doğru durağı söyler.
-                        rampaUyariModunaGec({
-                            ...sonLoglar[0],
-                            DurakAdi: sonLoglar[0].DurakAdi || veri.DurakAdi,
-                            Plaka: sonLoglar[0].Plaka || veri.Plaka
-                        });
-                    }
-                } catch (err) {
-                    console.error('Canlı tespit işlenemedi:', err);
-                }
-            });
-            sse.addEventListener('onay', async (olay) => {
-                try {
-                    const veri = JSON.parse(olay.data);
-                    await loglariGetir();
-                    onaySonucuGoster(veri);
-                } catch (err) {
-                    console.error('Canlı onay işlenemedi:', err);
-                }
+            sse.addEventListener('tespit', loglariGetir);
+            sse.addEventListener('onay', olay => {
+                const karar = JSON.parse(olay.data);
+                if (bekleyenKimlikler.has(karar.LogID)) sonKarar = karar;
+                loglariGetir();
             });
             sse.onerror = () => {
                 const etiket = document.getElementById('baglantiDurumu');
@@ -1512,6 +1513,7 @@
             const payload = {
                 DurakID: parseInt(document.getElementById('selectDurak').value),
                 OtobusID: parseInt(otobusSelect.value),
+                Kaynak: 3,
                 YoloGuvenSkoru: parseFloat(document.getElementById('inputGuven').value)
             };
 

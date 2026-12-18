@@ -30,6 +30,8 @@ from schemas import (
     TespitCevap,
     TespitIstek,
 )
+from simulation.detection_service import skor_normalize
+from yolo.filtreler import MIN_GUVEN
 from simulation.manager import SimulasyonHatasi, yonetici
 
 logger = al("api")
@@ -181,20 +183,24 @@ def saglik():
 
 @app.post("/api/tespit", response_model=TespitCevap, status_code=201)
 def tespit_kaydet(veri: TespitIstek, conn: pyodbc.Connection = Depends(get_db)):
-    if veri.YoloGuvenSkoru <= 1.0:
-        skor_kaydedilecek = round(veri.YoloGuvenSkoru * 100, 2)
-    else:
-        skor_kaydedilecek = round(veri.YoloGuvenSkoru, 2)
+    if veri.Kaynak == 2:
+        raise HTTPException(422, "Simülasyon merkezi üzerinden başlatın.")
+    ham = veri.YoloGuvenSkoru
+    oran = ham if ham <= 1 else ham / 100
+    esik = 0.75 if veri.Kaynak == 4 else MIN_GUVEN
+    if oran < esik:
+        raise HTTPException(422, f"Güven eşiği %{esik * 100:g}. 0–1 oran veya 1 üzeri yüzde girin.")
+    skor_kaydedilecek = skor_normalize(ham)
 
     sorgu = """
         INSERT INTO TespitLoglari
-            (DurakID, OtobusID, TespitZamani, YoloGuvenSkoru, RampaAktifEdildi, OnayDurumu)
+            (DurakID, OtobusID, TespitZamani, YoloGuvenSkoru, RampaAktifEdildi, OnayDurumu, Kaynak)
         OUTPUT INSERTED.LogID
-        VALUES (?, ?, GETDATE(), ?, 0, 0)
+        VALUES (?, ?, GETDATE(), ?, 0, 0, ?)
     """
     cursor = conn.cursor()
     try:
-        cursor.execute(sorgu, veri.DurakID, veri.OtobusID, skor_kaydedilecek)
+        cursor.execute(sorgu, veri.DurakID, veri.OtobusID, skor_kaydedilecek, veri.Kaynak)
         yeni_log_id = int(cursor.fetchone()[0])
         conn.commit()
 
@@ -208,6 +214,7 @@ def tespit_kaydet(veri: TespitIstek, conn: pyodbc.Connection = Depends(get_db)):
                 "OtobusID": veri.OtobusID,
                 "Plaka": plaka,
                 "YoloGuvenSkoru": skor_kaydedilecek,
+                "Kaynak": veri.Kaynak,
             },
         )
 
@@ -217,8 +224,13 @@ def tespit_kaydet(veri: TespitIstek, conn: pyodbc.Connection = Depends(get_db)):
             LogID=yeni_log_id,
         )
 
-    except pyodbc.IntegrityError:
+    except pyodbc.IntegrityError as exc:
         conn.rollback()
+        if "ck_tespitloglari_kaynak" in str(exc).lower():
+            raise HTTPException(
+                status_code=503,
+                detail="Test kaynağı desteklenmiyor. 003_test_kaynaklari.sql geçişi gerekli.",
+            ) from exc
         raise HTTPException(
             status_code=400,
             detail="Geçersiz DurakID veya OtobusID: Kayıt bulunamadı.",
@@ -235,15 +247,37 @@ def tespit_kaydet(veri: TespitIstek, conn: pyodbc.Connection = Depends(get_db)):
         cursor.close()
 
 
+@app.get("/api/tespit-sayisi")
+def tespit_sayisi(conn=Depends(get_db)):
+    cursor = conn.cursor()
+    try:
+        cursor.execute("SELECT COUNT_BIG(*) FROM TespitLoglari")
+        return {"toplam": int(cursor.fetchone()[0])}
+    finally:
+        cursor.close()
+
+
 @app.get("/api/son-tespitler", response_model=List[SonTespit])
 def son_tespitler(
-    kaynak: str = Query(default="tumu", pattern="^(tumu|gercek|simulasyon)$"),
+    otobus_id: int | None = Query(default=None, ge=1, le=2147483647),
+    bekleyen: bool = False,
+    kaynak: str = Query(default="tumu", pattern="^(tumu|gercek|simulasyon|manuel|video)$"),
     conn: pyodbc.Connection = Depends(get_db),
 ):
-    kaynak_id = {"gercek": 1, "simulasyon": 2}.get(kaynak)
-    kosul = "WHERE t.Kaynak = ?" if kaynak_id else ""
+    kaynak_id = {"gercek": 1, "simulasyon": 2, "manuel": 3, "video": 4}.get(kaynak)
+    kosullar = []
+    parametreler = []
+    if kaynak_id:
+        kosullar.append("t.Kaynak = ?")
+        parametreler.append(kaynak_id)
+    if otobus_id is not None:
+        kosullar.append("t.OtobusID = ?")
+        parametreler.append(otobus_id)
+    if bekleyen:
+        kosullar.append("t.OnayDurumu = 0")
+    kosul = "WHERE " + " AND ".join(kosullar) if kosullar else ""
     sorgu = f"""
-        SELECT TOP 10
+        SELECT {"TOP 10" if not bekleyen else ""}
             t.LogID,
             d.DurakAdi,
             o.Plaka,
@@ -252,7 +286,11 @@ def son_tespitler(
             t.RampaAktifEdildi,
             t.OnayDurumu,
             t.OnayZamani,
-            t.Kaynak
+            t.Kaynak,
+            CASE WHEN t.OnayDurumu = 2 AND EXISTS (
+                SELECT 1 FROM SimulasyonOturumlari ss WHERE ss.LogID=t.LogID
+                AND ss.Durum IN ('TIMEOUT','CANCELLED','HATA')
+            ) THEN 1 ELSE 0 END AS SistemKapatti
         FROM TespitLoglari AS t
         INNER JOIN Duraklar  AS d ON t.DurakID  = d.DurakID
         INNER JOIN Otobusler AS o ON t.OtobusID = o.OtobusID
@@ -261,10 +299,7 @@ def son_tespitler(
     """
     cursor = conn.cursor()
     try:
-        if kaynak_id:
-            cursor.execute(sorgu, kaynak_id)
-        else:
-            cursor.execute(sorgu)
+        cursor.execute(sorgu, *parametreler)
         satirlar = cursor.fetchall()
 
         return [
@@ -277,6 +312,7 @@ def son_tespitler(
                 RampaAktifEdildi=bool(s.RampaAktifEdildi),
                 OnayDurumu=int(s.OnayDurumu),
                 OnayZamani=s.OnayZamani,
+                SistemKapatti=bool(getattr(s, "SistemKapatti", False)),
                 Kaynak=int(getattr(s, "Kaynak", 1) or 1),
             )
             for s in satirlar
@@ -427,10 +463,10 @@ async def olaylar():
 @app.get("/api/istatistikler", response_model=IstatistikCevap)
 def istatistikler(
     gun: int = Query(default=7, ge=1, le=365),
-    kaynak: str = Query(default="tumu", pattern="^(tumu|gercek|simulasyon)$"),
+    kaynak: str = Query(default="tumu", pattern="^(tumu|gercek|simulasyon|manuel|video)$"),
     conn: pyodbc.Connection = Depends(get_db),
 ):
-    kaynak_id = {"gercek": 1, "simulasyon": 2}.get(kaynak)
+    kaynak_id = {"gercek": 1, "simulasyon": 2, "manuel": 3, "video": 4}.get(kaynak)
     ozet_ek = "AND Kaynak = ?" if kaynak_id else ""
     gunluk_ek = "AND Kaynak = ?" if kaynak_id else ""
     durak_ek = "AND t.Kaynak = ?" if kaynak_id else ""
@@ -440,8 +476,11 @@ def istatistikler(
             COALESCE(SUM(CASE WHEN OnayDurumu = 1 THEN 1 ELSE 0 END), 0) AS Onaylanan,
             COALESCE(SUM(CASE WHEN OnayDurumu = 2 THEN 1 ELSE 0 END), 0) AS Reddedilen,
             COALESCE(SUM(CASE WHEN OnayDurumu = 0 THEN 1 ELSE 0 END), 0) AS Bekleyen,
-            COALESCE(AVG(YoloGuvenSkoru), 0) AS OrtalamaGuven
-        FROM TespitLoglari
+            COALESCE(AVG(YoloGuvenSkoru), 0) AS OrtalamaGuven,
+            COUNT(CASE WHEN OnayDurumu=2 AND syslog.LogID IS NOT NULL THEN 1 END)
+        FROM TespitLoglari t
+        LEFT JOIN (SELECT DISTINCT LogID FROM SimulasyonOturumlari
+                   WHERE Durum IN ('TIMEOUT','CANCELLED','HATA')) syslog ON syslog.LogID=t.LogID
         WHERE TespitZamani >= DATEADD(DAY, -?, GETDATE()) {ozet_ek}
     """
     gunluk_sorgu = f"""
@@ -493,7 +532,8 @@ def istatistikler(
             gun=gun,
             toplamTespit=int(ozet[0]),
             onaylanan=int(ozet[1]),
-            reddedilen=int(ozet[2]),
+            reddedilen=int(ozet[2]) - int(ozet[5]),
+            otomatikKapanan=int(ozet[5]),
             bekleyen=int(ozet[3]),
             ortalamaGuven=round(float(ozet[4]), 2),
             gunlukSeri=[

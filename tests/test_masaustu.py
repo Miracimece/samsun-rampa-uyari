@@ -56,6 +56,16 @@ def test_bekleyen_tespit_yoksa_none_doner():
     assert bekleyen_tespit(loglar, "06 ABC 123") is None
 
 
+def test_sunumda_eski_canik_talebi_yeni_turkis_talebine_karismaz(monkeypatch):
+    eski = {"LogID": 118, "Plaka": "55 SBB 011", "OnayDurumu": 0, "DurakAdi": "Canik Belediyesi"}
+    yeni = {"LogID": 140, "Plaka": "55 SBB 011", "OnayDurumu": 0, "DurakAdi": "Türkiş"}
+    monkeypatch.setattr(sofor_masaustu, "SUNUM_BASLANGIC_LOG_ID", 139)
+    assert bekleyen_tespit([eski], "55 SBB 011") is None
+    assert bekleyen_tespit([yeni, eski], "55 SBB 011")["DurakAdi"] == "Türkiş"
+    monkeypatch.setattr(sofor_masaustu, "SUNUM_BASLANGIC_LOG_ID", None)
+    assert bekleyen_tespit([eski], "55 SBB 011")["DurakAdi"] == "Canik Belediyesi"
+
+
 def test_sse_olay_ayristir():
     olay, veri = olay_ayristir(
         ["event: tespit", 'data: {"LogID": 7, "OtobusID": 1}']
@@ -228,26 +238,32 @@ def test_kisa_bip_tek_beep_ve_konusma_yok(monkeypatch):
     assert beep_calls == [(1000, 250)]
 
 
-def test_tespit_olayi_liste_alınamazsa_olaydaki_durak_adini_kullanir(monkeypatch):
-    import masaustu.sofor_masaustu as modul
-
-    gosterilen = []
-    uyg = SimpleNamespace(
-        secili_id=1,
-        aktif_log=None,
-        _secili_plaka=lambda: "55 SBB 011",
-        _talep_goster=lambda log: gosterilen.append(log),
-    )
-    monkeypatch.setattr(modul, "son_tespitleri_getir", lambda: [])
-
-    modul.SoforUygulamasi._tespit_olayi(
-        uyg,
-        '{"LogID": 5, "OtobusID": 1, "DurakAdi": "Atatürk Caddesi", '
-        '"Plaka": "55 SBB 011", "YoloGuvenSkoru": 0.9}',
-    )
-
-    assert gosterilen and gosterilen[0]["DurakAdi"] == "Atatürk Caddesi"
-    assert gosterilen[0]["Plaka"] == "55 SBB 011"
+def test_tespit_olayi_baglanti_hatasi_ve_bos_liste(monkeypatch):
+    import queue
+    from unittest.mock import Mock
+    m = sofor_masaustu
+    app = object.__new__(m.SoforUygulamasi)
+    app.secili_id, app._istek_no, app.aktif_log = 1, 0, None
+    app.kuyruk = queue.Queue()
+    app._secili_plaka = lambda: "55 SBB 011"
+    app._talep_goster = Mock()
+    app._kamera_guncelle = Mock()
+    app.root = Mock()
+    olay = '{"LogID":5,"OtobusID":1,"DurakAdi":"Atatürk Caddesi","Plaka":"55 SBB 011"}'
+    monkeypatch.setattr(m.threading, "Thread", lambda target, daemon: SimpleNamespace(start=target))
+    sorgu = Mock(side_effect=[[], m.requests.ConnectionError(), [
+        dict(LogID=6, Plaka="55 SBB 011", OnayDurumu=0)]])
+    monkeypatch.setattr(m, "son_tespitleri_getir", sorgu)
+    app._tespit_olayi(olay)
+    app._kuyrugu_isle()
+    app._talep_goster.assert_not_called()
+    app._tespit_olayi(olay)
+    app._kuyrugu_isle()
+    assert app._talep_goster.call_args.args[0]["DurakAdi"] == "Atatürk Caddesi"
+    app.aktif_log = {"LogID": 5}
+    app._bekleyenleri_yukle()
+    app._kuyrugu_isle()
+    assert app._talep_goster.call_args.args[0]["LogID"] == 6
 
 
 def test_web_ve_masaustu_uyari_parametreleri_ayni():
@@ -345,10 +361,23 @@ def test_video_tespiti_secili_otobuse_gonderir(monkeypatch):
         return SimpleNamespace(status_code=201, json=lambda: {"LogID": 321}, text="")
 
     monkeypatch.setattr(sofor_masaustu.requests, "post", sahte_post)
+    monkeypatch.setenv("DURAK_ID", "25")
     uyg = SahteVideoUygulamasi()
     SoforUygulamasi._video_tespit_gonder(uyg, 0.9123)
 
     assert cagri["url"].endswith("/api/tespit")
     assert cagri["json"]["OtobusID"] == 7
+    assert cagri["json"]["DurakID"] == 25
     assert cagri["json"]["YoloGuvenSkoru"] == 0.91
     assert uyg.son_tespit_gonderme > 0
+
+
+def test_masaustu_arac_bazli_bekleyen_sorgusu(monkeypatch):
+    import masaustu.sofor_masaustu as modul
+
+    def getir(url, params, timeout):
+        assert params == {"otobus_id": 7, "bekleyen": "true"}
+        return SimpleNamespace(raise_for_status=lambda: None, json=lambda: [])
+
+    monkeypatch.setattr(modul.requests, "get", getir)
+    assert modul.son_tespitleri_getir(7) == []

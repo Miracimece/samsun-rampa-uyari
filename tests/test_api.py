@@ -29,7 +29,7 @@ def test_tespit_bekleyen_durumda_kaydedilir(client, conn):
         for s, _ in conn.sorgular
         if s.upper().startswith("INSERT INTO TESPITLOGLARI")
     )
-    assert "VALUES (?, ?, GETDATE(), ?, 0, 0)" in insert
+    assert "VALUES (?, ?, GETDATE(), ?, 0, 0, ?)" in insert
 
 
 def test_yuzde_skor_donusume_ugramaz(client, conn):
@@ -195,3 +195,60 @@ def test_simulasyon_formu_resmi_hatlari_secenek_olarak_ekliyor(client):
     assert "plakalar temsili" in cevap.text
     assert "simulasyonSecenekleriniCiz" in cevap.text
     assert 'id="secimNotu"' in cevap.text
+
+
+def test_bekleyen_arac_filtreleri_limitten_once_uygulanir(client, conn):
+    ilk = tespit_olustur(client)
+    for _ in range(11):
+        conn.kayitlar[tespit_olustur(client)]["OnayDurumu"] = 1
+    for _ in range(11):
+        client.post("/api/tespit", json={**TESPIT, "OtobusID": 2}).raise_for_status()
+    url = "/api/son-tespitler"
+    assert len(client.get(url).json()) == 10
+    assert client.get(url + "?otobus_id=1").json()[0]["LogID"] == 12
+    filtre = "?otobus_id=1&bekleyen=true&kaynak="
+    assert [r["LogID"] for r in client.get(url + filtre + "gercek").json()] == [ilk]
+    assert client.get(url + filtre + "simulasyon").json() == []
+
+
+def test_gecersiz_arac_filtresi(client):
+    assert client.get("/api/son-tespitler?otobus_id=0").status_code == 422
+
+
+def test_gecersiz_tur_ve_esik(client, conn):
+    for alan, deger in [('OtobusID', True), ('DurakID', 2**31), ('Kaynak', 2),
+                        ('YoloGuvenSkoru', True), ('YoloGuvenSkoru', 0.79999),
+                        ('YoloGuvenSkoru', 1.01)]:
+        assert client.post('/api/tespit', json={**TESPIT, alan: deger}).status_code == 422
+    assert not conn.kayitlar
+    for log, onay in [(True, True), (1, 'off')]:
+        assert client.post('/api/rampa-onay', json={'LogID': log, 'Onay': onay}).status_code == 422
+
+
+def test_kaynaklar_ve_sayac(client, conn):
+    conn.next_id = 25
+    for kaynak, ad, skor in [(3, 'manuel', 80), (4, 'video', 0.75)]:
+        client.post('/api/tespit', json={**TESPIT, 'Kaynak': kaynak,
+                                         'YoloGuvenSkoru': skor}).raise_for_status()
+        assert client.get('/api/son-tespitler?kaynak='+ad).json()[0]['Kaynak'] == kaynak
+        assert client.get('/api/istatistikler?kaynak='+ad).json()['toplamTespit'] == 1
+    assert client.get('/api/tespit-sayisi').json()['toplam'] == 2
+    assert client.get('/api/son-tespitler?kaynak=gercek').json() == []
+
+
+def test_bekleyen_kayitlar_on_ile_sinirlanmaz(client):
+    for _ in range(13):
+        tespit_olustur(client)
+    assert len(client.get('/api/son-tespitler?bekleyen=true').json()) == 13
+
+
+def test_eksik_gecis_mesaji(client, conn, monkeypatch):
+    import pyodbc
+    from unittest.mock import Mock
+    cursor = Mock()
+    cursor.execute.side_effect = pyodbc.IntegrityError("CK_TespitLoglari_Kaynak")
+    monkeypatch.setattr(conn, "cursor", lambda: cursor)
+    cevap = client.post("/api/tespit", json={**TESPIT, "Kaynak": 3})
+    assert cevap.status_code == 503
+    assert "003_test_kaynaklari.sql" in cevap.json()["detail"]
+    monkeypatch.undo()

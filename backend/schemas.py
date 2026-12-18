@@ -3,9 +3,10 @@ from pydantic import BaseModel, Field
 
 
 class TespitIstek(BaseModel):
-    DurakID: int = Field(..., gt=0)
-    OtobusID: int = Field(..., gt=0)
-    YoloGuvenSkoru: float = Field(..., ge=0.0, le=100.0)
+    Kaynak: int = Field(default=1, strict=True, ge=1, le=4)
+    DurakID: int = Field(..., gt=0, le=2147483647, strict=True)
+    OtobusID: int = Field(..., gt=0, le=2147483647, strict=True)
+    YoloGuvenSkoru: float = Field(..., ge=0.0, le=100.0, strict=True)
 
     model_config = {
         "json_schema_extra": {
@@ -21,8 +22,8 @@ class TespitCevap(BaseModel):
 
 
 class RampaOnayIstek(BaseModel):
-    LogID: int = Field(..., gt=0)
-    Onay: bool
+    LogID: int = Field(..., gt=0, le=2147483647, strict=True)
+    Onay: bool = Field(strict=True)
 
     model_config = {
         "json_schema_extra": {"example": {"LogID": 1, "Onay": True}}
@@ -45,8 +46,9 @@ class SonTespit(BaseModel):
     RampaAktifEdildi: bool
     OnayDurumu: int = 0
     OnayZamani: datetime | None = None
-    # 1 = gerçek YOLO, 2 = simülasyon. Eski istemciler alanı yok sayar.
+    # 1 kamera, 2 simülasyon, 3 manuel test, 4 video.
     Kaynak: int = 1
+    SistemKapatti: bool = False
 
 
 class DurakBilgi(BaseModel):
@@ -79,6 +81,7 @@ class IstatistikCevap(BaseModel):
     toplamTespit: int
     onaylanan: int
     reddedilen: int
+    otomatikKapanan: int = 0
     bekleyen: int
     ortalamaGuven: float
     gunlukSeri: list[GunlukIstatistik]
@@ -99,9 +102,9 @@ class SimulasyonBaslatIstek(BaseModel):
     SenaryoKodu: str = Field(
         default="tekerleklisandalye_011", min_length=1, max_length=50
     )
-    DurakID: int = Field(default=4, gt=0)
-    OtobusID: int | None = Field(default=None, gt=0)
-    GuvenSkoru: float = Field(default=0.92, ge=0.0, le=100.0)
+    DurakID: int = Field(default=4, gt=0, le=2147483647, strict=True)
+    OtobusID: int | None = Field(default=None, gt=0, le=2147483647, strict=True)
+    GuvenSkoru: float = Field(default=0.92, ge=0.0, le=100.0, strict=True)
     IdempotencyKey: str | None = Field(default=None, max_length=100)
 
     model_config = {
@@ -190,6 +193,7 @@ class SimulasyonIstatistik(BaseModel):
     durumSayilari: dict[str, int]
     onaylanan: int
     reddedilen: int
+    otomatikKapanan: int = 0
     iptal: int
     timeout: int
     hata: int

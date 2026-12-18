@@ -52,7 +52,17 @@ SQL Server üzerinde `SamsunRampaOtomasyonDB` veritabanını hazırlayın ve mig
 ```bash
 sqlcmd -S .\SQLEXPRESS -d SamsunRampaOtomasyonDB -i backend\migrations\001_rampa_onay.sql
 sqlcmd -S .\SQLEXPRESS -d SamsunRampaOtomasyonDB -i backend\migrations\002_simulasyon.sql
+sqlcmd -S .\SQLEXPRESS -d SamsunRampaOtomasyonDB -b -i backend\migrations\003_test_kaynaklari.sql
 ```
+
+002 uygulanmışsa yalnızca 003 gerekir. Bu işlem mevcut satırları değiştirmeden
+`Kaynak` kısıtını genişletir. Geçmişte kamera kaydı olarak girilen testler otomatik ayrıştırılmaz.
+
+- 1 kamera, 2 simülasyon merkezi, 3 manuel test, 4 video testi.
+- `/api/tespit` için varsayılan kaynak 1. Kaynak 2 sadece simülasyon üzerinden oluşturulur.
+- Güven değeri 0–1 aralığında oran, 1 üzerindeyse yüzde kabul edilir. 1 tam güven demektir.
+- Varsayılan kamera eşiği %80. `KAMERA_VIDEO_SUNUM.bat` video seçiliyken ve `MIN_GUVEN` tanımsızken %75 kullanır.
+- `bekleyen=true` açık kayıtları son 10 sınırı olmadan döndürür. Ekranlar kaçan bildirimleri telafi etmek için 10 saniyede bir yenilenir.
 
 Varsayılan bağlantı `backend/database.py` içindeki `DB_CONNECTION_STRING` ortam değişkeni ile değiştirilebilir.
 
@@ -103,7 +113,7 @@ python masaustu/sofor_masaustu.py
 
 | Method | Endpoint | Açıklama |
 |---|---|---|
-| GET | `/api/son-tespitler` | Son tespit kayıtları (`kaynak=tumu/gercek/simulasyon`) |
+| GET | `/api/son-tespitler` | Son tespit kayıtları (`kaynak=tumu/gercek/simulasyon/manuel/video`) |
 | POST | `/api/tespit` | YOLO tespit kaydı oluşturur (SSE olayı `DurakAdi` ve `Plaka` taşır) |
 | POST | `/api/rampa-onay` | Şoför onay/red işlemini kaydeder |
 | GET | `/api/olaylar` | SSE canlı olay akışı |
@@ -118,6 +128,7 @@ python masaustu/sofor_masaustu.py
 ```bash
 pip install -r backend/requirements-dev.txt
 python -m pytest -q tests
+node --test tests/arayuz.test.cjs
 ```
 
 Testler sahte veritabanı bağlantısı kullanır; gerçek SQL Server'a yazmaz.
@@ -129,7 +140,7 @@ backend/    FastAPI uygulaması, migration'lar, web arayüzleri
 yolo/       YOLO istemcisi, filtreler, eğitim/karşılaştırma araçları
 masaustu/   Windows kiosk şoför ekranı
 scripts/    Doğrulama ve tanı betikleri
-tests/      Pytest testleri (90 test)
+tests/      Python ve arayüz testleri
 best.pt     Aktif YOLO model ağırlığı
 ```
 

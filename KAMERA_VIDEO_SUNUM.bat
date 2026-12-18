@@ -1,4 +1,5 @@
 @echo off
+setlocal
 cd /d "%~dp0"
 set PYTHONIOENCODING=utf-8
 set API_URL=http://127.0.0.1:8000/api/tespit
@@ -12,6 +13,7 @@ if "%VIDEO%"=="" (
   echo Uyari: VIDEO ortam degiskeni ayarlanmadigi icin varsayilan kamera modu kullanilacak.
   py -3.12 yolo/kamera_istemci.py --durak %DURAK_ID%
 ) else (
+  if not defined MIN_GUVEN set MIN_GUVEN=0.75
   echo Video: %VIDEO%
   py -3.12 yolo/kamera_istemci.py --video "%VIDEO%" --dongu --durak %DURAK_ID%
 )

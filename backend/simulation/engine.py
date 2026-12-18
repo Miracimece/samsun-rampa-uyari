@@ -195,7 +195,7 @@ class Motor:
         await self._gecis(
             "TIMEOUT",
             terminal=True,
-            aciklama="60 saniye içinde şoför onayı gelmedi; rampa açılmadı.",
+            aciklama=f"{self.ayarlar.bekleme_saniyesi:g} saniye içinde şoför onayı gelmedi; rampa açılmadı.",
         )
 
     async def _hata(self, hata: Exception) -> None:
@@ -310,6 +310,7 @@ class Motor:
                 {
                     "LogID": self.oturum.log_id,
                     "OnayDurumu": 2,
+                    "SistemKapatti": True,
                     "RampaAktifEdildi": False,
                     "mesaj": mesaj,
                 },

@@ -65,6 +65,7 @@ API_URL = os.getenv("API_URL", "http://127.0.0.1:8000").rstrip("/")
 SSE_URL = API_URL + "/api/olaylar"
 BEKLEME_SANIYE = max(1, int(os.getenv("RAMPA_BEKLEME_SANIYE", "10")))
 OTOMATIK_ONAY = "--otomatik-onay" in sys.argv  # yalnızca otomatik test içindir
+SUNUM_BASLANGIC_LOG_ID = int(os.environ["SUNUM_BASLANGIC_LOG_ID"]) if "SUNUM_BASLANGIC_LOG_ID" in os.environ else None
 
 # backend/panel.html sesliUyariCal() ile aynı uyarı: 3 bip + tr-TR konuşma.
 UYARI_BIP_SAYISI = 3
@@ -226,8 +227,11 @@ def otobusleri_getir() -> list[dict[str, Any]]:
     return cevap.json()
 
 
-def son_tespitleri_getir() -> list[dict[str, Any]]:
-    cevap = requests.get(API_URL + "/api/son-tespitler", timeout=5)
+def son_tespitleri_getir(otobus_id: int) -> list[dict[str, Any]]:
+    cevap = requests.get(
+        API_URL + "/api/son-tespitler",
+        params={"otobus_id": otobus_id, "bekleyen": "true"}, timeout=5,
+    )
     cevap.raise_for_status()
     return cevap.json()
 
@@ -239,6 +243,7 @@ def bekleyen_tespit(loglar: list[dict[str, Any]], plaka: str) -> dict[str, Any] 
             log
             for log in loglar
             if int(log.get("OnayDurumu", 0)) == 0 and log.get("Plaka") == plaka
+            and (SUNUM_BASLANGIC_LOG_ID is None or int(log["LogID"]) > SUNUM_BASLANGIC_LOG_ID)
         ),
         None,
     )
@@ -392,7 +397,8 @@ class SoforUygulamasi:
         self.root.attributes("-fullscreen", True)
         self.root.protocol("WM_DELETE_WINDOW", self.kapat)
 
-        self.kuyruk: queue.Queue[tuple[str, str]] = queue.Queue()
+        self._istek_no = 0
+        self.kuyruk: queue.Queue[tuple[str, Any]] = queue.Queue()
         self.kamera_kuyrugu: queue.Queue[Image.Image | None] = queue.Queue()
         self.durdur = threading.Event()
         self.kamera_durdur = threading.Event()
@@ -415,7 +421,7 @@ class SoforUygulamasi:
 
         self.otobusler: list[dict[str, Any]] = []
         self.secenekler: dict[str, int] = {}
-        self.secili_id = ayar_yukle()
+        self.secili_id = int(os.getenv("SUNUM_OTOBUS_ID") or ayar_yukle())
         self.aktif_log: dict[str, Any] | None = None
         self.sayac = 0
         self.sayac_kimliği: str | None = None
@@ -432,6 +438,7 @@ class SoforUygulamasi:
         self.root.after(120, self._kuyrugu_isle)
         self.root.after(0, self._saati_guncelle)
         self.root.after(150, self._baslangic)
+        self.root.after(10000, self._yenile)
         threading.Thread(target=self._sse_dinle, daemon=True).start()
         if not self.video_dosyasi:
             # Kamera canlı önizlemesi eskisi gibi açılır; video kullanıcı Başlat
@@ -989,6 +996,7 @@ class SoforUygulamasi:
                 json={
                     "DurakID": int(os.getenv("DURAK_ID", str(kc.DURAK_ID))),
                     "OtobusID": int(self.secili_id),
+                    "Kaynak": 4,
                     "YoloGuvenSkoru": round(float(guven), 2),
                 },
                 timeout=5,
@@ -1193,8 +1201,25 @@ class SoforUygulamasi:
     # Veri ve olay akışı (API sözleşmesi değişmedi)
     # ------------------------------------------------------------------
     def _baslangic(self) -> None:
+        def getir():
+            try:
+                self.kuyruk.put(("filo", otobusleri_getir()))
+            except requests.RequestException as exc:
+                self.kuyruk.put(("filo", exc))
+        threading.Thread(target=getir, daemon=True).start()
+
+    def _yenile(self):
+        if not self.otobusler:
+            self._baslangic()
+        elif not self.islem_devamda:
+            self._bekleyenleri_yukle()
+        self.root.after(10000, self._yenile)
+
+    def _filo_yuklendi(self, veri):
         try:
-            self.otobusler = otobusleri_getir()
+            if isinstance(veri, Exception):
+                raise veri
+            self.otobusler = veri
             self.secenekler = {
                 self._arac_etiketi(o): int(o["OtobusID"]) for o in self.otobusler
             }
@@ -1226,16 +1251,43 @@ class SoforUygulamasi:
         secili = self.arac_combo.get()
         if secili not in self.secenekler:
             return
+        if self.secili_id != self.secenekler[secili]:
+            if self.sayac_kimliği:
+                self.root.after_cancel(self.sayac_kimliği)
+                self.sayac_kimliği = None
+            self._bos_duruma_don()
+            self.islem_devamda = False
         self.secili_id = self.secenekler[secili]
-        ayar_kaydet(self.secili_id)
+        if not os.getenv("SUNUM_OTOBUS_ID"):
+            ayar_kaydet(self.secili_id)
         self.arac_durum.configure(text=secili, text_color=RENK["text"])
         if self.aktif_log is not None:
             self._bos_duruma_don()
 
+        self._bekleyenleri_yukle()
+
+    def _bekleyenleri_yukle(self, yedek=None) -> None:
+        arac = self.secili_id
+        if not arac:
+            return
+        self._istek_no += 1
+        no = self._istek_no
+
+        def getir():
+            try:
+                kayitlar = son_tespitleri_getir(arac)
+                self.kuyruk.put(("bekleyen", (no, arac, kayitlar)))
+            except requests.RequestException:
+                if yedek and yedek.get("DurakAdi"):
+                    self.kuyruk.put(("bekleyen", (no, arac, [dict(yedek, OnayDurumu=0)])))
+                logger.warning("Bekleyen talepler alınamadı", exc_info=True)
+
+        threading.Thread(target=getir, daemon=True).start()
+
     def _sse_dinle(self) -> None:
         while not self.durdur.is_set():
             try:
-                with requests.get(SSE_URL, stream=True, timeout=(5, None)) as cevap:
+                with requests.get(SSE_URL, stream=True, timeout=(5, 40)) as cevap:
                     if cevap.status_code != 200:
                         raise RuntimeError("HTTP " + str(cevap.status_code))
                     self.kuyruk.put(("baglanti", "CANLI"))
@@ -1264,8 +1316,14 @@ class SoforUygulamasi:
                 olay, veri = self.kuyruk.get_nowait()
             except queue.Empty:
                 break
-            if olay == "baglanti":
+            if olay == "filo":
+                self._filo_yuklendi(veri)
+            elif olay == "karar":
+                self._karar_sonucu(*veri)
+            elif olay == "baglanti":
                 canli = veri == "CANLI"
+                if canli:
+                    self._bekleyenleri_yukle()
                 self.baglanti_etiketi.configure(
                     text="Canlı" if canli else "Yeniden bağlanıyor",
                     text_color=RENK["green"] if canli else RENK["amber"],
@@ -1275,6 +1333,14 @@ class SoforUygulamasi:
                     text="Canlı" if canli else "Yeniden bağlanıyor",
                     text_color=RENK["green"] if canli else RENK["amber"],
                 )
+            elif olay == "bekleyen":
+                no, arac, kayitlar = veri
+                if no == self._istek_no and arac == self.secili_id:
+                    log = bekleyen_tespit(kayitlar, self._secili_plaka())
+                    if log and (not self.aktif_log or self.aktif_log["LogID"] != log["LogID"]):
+                        self._talep_goster(log)
+                    elif not log and self.aktif_log is not None:
+                        self._bos_duruma_don()
             elif olay == "tespit":
                 self._tespit_olayi(veri)
             elif olay == "onay":
@@ -1289,24 +1355,7 @@ class SoforUygulamasi:
             return
         if int(olay.get("OtobusID", -1)) != self.secili_id:
             return
-        log: dict[str, Any] | None = None
-        try:
-            loglar = son_tespitleri_getir()
-            log = bekleyen_tespit(loglar, self._secili_plaka())
-        except requests.RequestException:
-            log = None
-        if log is None and olay.get("DurakAdi"):
-            # Liste isteği başarısız olsa bile olay doğru durağı taşıdığı için
-            # sesli uyarı "Canik Belediyesi" gibi sabit bir ada düşmez.
-            log = {
-                "LogID": olay.get("LogID"),
-                "DurakAdi": olay.get("DurakAdi"),
-                "Plaka": olay.get("Plaka") or self._secili_plaka(),
-                "YoloGuvenSkoru": olay.get("YoloGuvenSkoru", 0),
-                "TespitZamani": "",
-            }
-        if log and (self.aktif_log is None or log["LogID"] != self.aktif_log["LogID"]):
-            self._talep_goster(log)
+        self._bekleyenleri_yukle(olay)
 
     def _secili_plaka(self) -> str:
         for otobus in self.otobusler:
@@ -1322,9 +1371,11 @@ class SoforUygulamasi:
         self.sayac_etiketi.configure(text="Onay bekleniyor", text_color=RENK["amber"])
         self.sayac_buyuk.configure(text="")
         self.sure_cubugu.set(0)
+        self.islem_devamda = False
         self.aktif_log = log
         self._durumu_ayarla(
-            "bekliyor", "Engelli yolcu tespit edildi",
+            "bekliyor", {2: "Simülasyon", 3: "Manuel test", 4: "Video testi"}.get(
+                log.get("Kaynak"), "Engelli yolcu tespit edildi"),
             "Rampayı açmak için onay verin.",
         )
         self.detay_etiketleri["Durak"].configure(text=str(log.get("DurakAdi") or "—"))
@@ -1360,6 +1411,10 @@ class SoforUygulamasi:
         self.btn_evet.configure(state="disabled")
         self.btn_hayir.configure(state="disabled")
         self._durumu_ayarla("gonderiliyor", "Onay gönderiliyor", "Lütfen bekleyin…")
+        threading.Thread(target=self._karar_gonder, args=(self.secili_id, log_id, onay),
+                         daemon=True).start()
+
+    def _karar_gonder(self, arac, log_id, onay):
         try:
             cevap = requests.post(
                 API_URL + "/api/rampa-onay",
@@ -1369,8 +1424,21 @@ class SoforUygulamasi:
             veri = cevap.json()
             if not cevap.ok:
                 raise RuntimeError(str(veri.get("detail", "Onay işlenemedi.")))
+            sonuc = veri.get("mesaj", "")
+        except Exception as exc:
+            logger.exception("Karar gönderilemedi")
+            sonuc = exc
+        self.kuyruk.put(("karar", (arac, log_id, onay, sonuc)))
+
+    def _karar_sonucu(self, arac, log_id, onay, sonuc):
+        if arac != self.secili_id or not self.aktif_log or self.aktif_log["LogID"] != log_id:
+            return
+        self._istek_no += 1
+        try:
+            if isinstance(sonuc, Exception):
+                raise sonuc
             self.aktif_log = None
-            self._sonuc_goster(onay, str(veri.get("mesaj", "")))
+            self._sonuc_goster(onay, str(sonuc))
         except Exception as exc:
             logger.exception("Rampa onayı gönderilemedi (LogID=%s)", log_id)
             if self.aktif_log is not None:
@@ -1395,7 +1463,13 @@ class SoforUygulamasi:
             return
         if self.aktif_log is None or olay.get("LogID") != self.aktif_log["LogID"]:
             return
+        self._istek_no += 1
+        self.islem_devamda = False
         self.aktif_log = None
+        if olay.get("SistemKapatti"):
+            self._bos_duruma_don()
+            self._bekleyenleri_yukle()
+            return
         self._sonuc_goster(int(olay.get("OnayDurumu", 0)) == 1, str(olay.get("mesaj", "")))
 
     def _sonuc_goster(self, onaylandi: bool, mesaj: str) -> None:
@@ -1432,6 +1506,7 @@ class SoforUygulamasi:
             self.sayac_kimliği = None
             self.sayac_etiketi.configure(text="")
             self._bos_duruma_don()
+            self._bekleyenleri_yukle()
             return
         if self.aktif_log is None:
             self.sayac_etiketi.configure(
@@ -1442,6 +1517,7 @@ class SoforUygulamasi:
         self.sayac_kimliği = self.root.after(1000, self._geri_say)
 
     def _bos_duruma_don(self) -> None:
+        self.islem_devamda = False
         self.aktif_log = None
         self.sayac = 0
         self.sure_cubugu.set(0)

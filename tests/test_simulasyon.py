@@ -205,3 +205,14 @@ def test_gecmis_ve_istatistikler_simulasyonu_listeler(sim_client):
 def test_olaylar_bilinmeyen_oturum_404(sim_client):
     cevap = sim_client.get("/api/simulasyon/olaylar/999999")
     assert cevap.status_code == 404
+
+
+def test_zaman_asimi_ret_sayilmaz(sim_client):
+    from dataclasses import replace
+    yonetici.ayarlar = replace(yonetici.ayarlar, bekleme_saniyesi=0.05)
+    sid = _baslat(sim_client).json()["SimulasyonID"]
+    durum = _durum_bekle(sim_client, sid, {"TIMEOUT"})
+    assert "0.05 saniye" in durum["Aciklama"]
+    rapor = sim_client.get("/api/istatistikler").json()
+    assert rapor["otomatikKapanan"] == 1
+    assert rapor["reddedilen"] == 0

@@ -209,6 +209,8 @@
                         <button type="button" data-kaynak="tumu" class="secili">Tümü</button>
                         <button type="button" data-kaynak="gercek">Gerçek tespit</button>
                         <button type="button" data-kaynak="simulasyon">Simülasyon</button>
+                        <button type="button" data-kaynak="manuel">Manuel</button>
+                        <button type="button" data-kaynak="video">Video</button>
                     </div>
                 </div>
             </div>
@@ -220,6 +222,7 @@
             <div class="card"><span>Toplam Tespit</span><strong id="kToplam">—</strong></div>
             <div class="card"><span>Onaylanan</span><strong id="kOnaylanan">—</strong></div>
             <div class="card"><span>Reddedilen</span><strong id="kRed">—</strong></div>
+            <div class="card"><span>Otomatik kapanan</span><strong id="kOto">-</strong></div>
             <div class="card"><span>Bekleyen</span><strong id="kBekleyen">—</strong></div>
             <div class="card"><span>Ort. Güven</span><strong id="kGuven">—</strong></div>
             <div class="card sim-card"><span>Simülasyon Kaydı</span><strong id="kSimulasyon">—</strong></div>
@@ -261,16 +264,20 @@
         let seciliGun = 7;
         let seciliKaynak = 'tumu';
 
+        let raporSira = 0;
         async function raporuYukle(gun, kaynak) {
+            const sira = ++raporSira;
             const hataAlani = document.getElementById('hataAlani');
             hataAlani.textContent = '';
             try {
                 const res = await fetch('/api/istatistikler?gun=' + gun + '&kaynak=' + encodeURIComponent(kaynak));
                 const veri = await res.json();
+                if (sira !== raporSira) return;
                 if (!res.ok) throw new Error(veri.detail || 'Rapor alınamadı.');
 
                 document.getElementById('kToplam').textContent = veri.toplamTespit;
                 document.getElementById('kOnaylanan').textContent = veri.onaylanan;
+                document.getElementById('kOto').textContent = veri.otomatikKapanan;
                 document.getElementById('kRed').textContent = veri.reddedilen;
                 document.getElementById('kBekleyen').textContent = veri.bekleyen;
                 document.getElementById('kGuven').textContent = '%' + Number(veri.ortalamaGuven).toFixed(1);
@@ -299,6 +306,7 @@
                     ? duraklar.map(d => `<tr><td>${d.DurakAdi}</td><td>${d.Onaylanan}/${d.Toplam}</td></tr>`).join('')
                     : '<tr><td colspan="2" class="bos">Bu aralıkta kayıt bulunamadı.</td></tr>';
             } catch (err) {
+                if (sira !== raporSira) return;
                 hataAlani.textContent = 'Rapor yüklenemedi: ' + err.message;
             }
         }

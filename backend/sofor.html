@@ -697,14 +697,19 @@
 
         function talepGoster(tespit) {
             aktifLogID = tespit.LogID;
-            const simulasyon = Number(tespit.Kaynak) === 2;
+            const simulasyon = Number(tespit.Kaynak) >= 2;
+            if (simulasyon) {
+                document.querySelector('#simUyari p').textContent =
+                    ({2:'Simülasyon', 3:'Manuel test', 4:'Video testi'})[tespit.Kaynak] +
+                    ' talebi. Fiziksel donanım hareket etmez.';
+            }
             const kart = document.getElementById('bekleyenKart');
             kart.classList.add('aktif');
             document.getElementById('simUyari').hidden = !simulasyon;
             document.getElementById('bekleyenIkonyaz').textContent = 'warning';
             document.getElementById('talepDurumMetni').textContent = 'Onay bekliyor';
             document.getElementById('bekleyenBaslik').textContent = simulasyon
-                ? 'SİMÜLASYON: ENGELLİ YOLCU TALEBİ'
+                ? ({2:'SİMÜLASYON',3:'MANUEL TEST',4:'VİDEO TESTİ'})[tespit.Kaynak] + ' TALEBİ'
                 : 'ENGELLİ YOLCU TESPİT EDİLDİ';
             document.getElementById('bekleyenAciklama').textContent = simulasyon
                 ? 'Sanal rampa fazını başlatmak için onay verin veya talebi reddedin. Bu işlem fiziksel donanımı hareket ettirmez.'
@@ -744,6 +749,8 @@
         async function onayGonder(onay) {
             if (aktifLogID === null) return;
             const logID = aktifLogID;
+            const arac = seciliOtobusID;
+            const guncel = () => arac === seciliOtobusID && logID === aktifLogID;
             document.getElementById('btnAc').disabled = true;
             document.getElementById('btnRed').disabled = true;
             try {
@@ -753,25 +760,34 @@
                     body: JSON.stringify({ LogID: logID, Onay: onay })
                 });
                 const data = await res.json();
+                if (!guncel()) return;
                 if (!res.ok) throw new Error(data.detail || 'Onay işlenemedi.');
                 sonucGoster(data.mesaj, false);
                 await islemListesiniYukle();
                 await new Promise(r => setTimeout(r, 1400));
-                temizle();
+                if (aktifLogID === logID) temizle();
+                ilkDurumuYukle().catch(console.error);
             } catch (err) {
+                if (!guncel()) return;
                 sonucGoster('Hata: ' + err.message, true);
                 document.getElementById('btnAc').disabled = false;
                 document.getElementById('btnRed').disabled = false;
             }
         }
 
+        let sorguSirasi = 0, gecmisSirasi = 0;
         async function ilkDurumuYukle() {
-            const res = await fetch('/api/son-tespitler');
+            const id = seciliOtobusID;
+            if (!id) return;
+            const sira = ++sorguSirasi;
+            const res = await fetch('/api/son-tespitler?otobus_id=' + id + '&bekleyen=true');
+            if (!res.ok) throw new Error('Bekleyen talepler alınamadı');
             const loglar = await res.json();
+            if (id !== seciliOtobusID || sira !== sorguSirasi) return;
             const plaka = plakaGetir(seciliOtobusID);
             const bekleyen = loglar.find(l => l.Plaka === plaka && Number(l.OnayDurumu) === 0);
             if (bekleyen) {
-                talepGoster(bekleyen);
+                if (aktifLogID !== bekleyen.LogID) talepGoster(bekleyen);
             } else if (aktifLogID !== null) {
                 temizle();
             }
@@ -779,15 +795,20 @@
         }
 
         async function islemListesiniYukle() {
-            const res = await fetch('/api/son-tespitler');
+            const sira = ++gecmisSirasi;
+            const id = seciliOtobusID;
+            if (!id) return;
+            const res = await fetch('/api/son-tespitler?otobus_id=' + id);
+            if (!res.ok) throw new Error('Araç geçmişi alınamadı');
             const loglar = await res.json();
+            if (id !== seciliOtobusID || sira !== gecmisSirasi) return;
             const plaka = plakaGetir(seciliOtobusID);
             const kendi = loglar.filter(l => l.Plaka === plaka).slice(0, 5);
             const liste = document.getElementById('islemListesi');
             document.getElementById('islemSayisi').textContent = kendi.length;
             liste.innerHTML = kendi.length
                 ? kendi.map(l => {
-                    const durum = Number(l.OnayDurumu) === 1 ? 'AÇILDI' : Number(l.OnayDurumu) === 2 ? 'RED' : 'BEKLİYOR';
+                    const durum = l.SistemKapatti ? 'OTOMATİK KAPANDI' : Number(l.OnayDurumu) === 1 ? 'AÇILDI' : Number(l.OnayDurumu) === 2 ? 'RED' : 'BEKLİYOR';
                     return `<div class="madde"><span>#${l.LogID} ${l.DurakAdi}</span><span>${durum}</span></div>`;
                 }).join('')
                 : '<div class="madde"><span>Bu araç için kayıt yok.</span><span>—</span></div>';
@@ -797,6 +818,7 @@
             if (typeof EventSource === 'undefined') return;
             const sse = new EventSource('/api/olaylar');
             sse.addEventListener('open', () => {
+                ilkDurumuYukle().catch(console.error);
                 const etiket = document.getElementById('baglantiDurumu');
                 etiket.textContent = 'CANLI';
                 etiket.classList.add('canli');
@@ -808,10 +830,12 @@
             });
             sse.addEventListener('onay', async (olay) => {
                 const veri = JSON.parse(olay.data);
-                await islemListesiniYukle();
                 if (veri.LogID === aktifLogID) {
                     sonucGoster(veri.mesaj, false);
                     temizle();
+                    await ilkDurumuYukle();
+                } else {
+                    await islemListesiniYukle();
                 }
             });
             sse.onerror = () => {
@@ -826,6 +850,7 @@
         setInterval(saatiGuncelle, 1000);
         otobusleriYukle().catch(err => console.error('Otobüsler yüklenemedi:', err));
         canliBaglanti();
+        setInterval(() => ilkDurumuYukle().catch(console.error), 10000);
     </script>
 </body>
 </html>

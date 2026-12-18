@@ -151,7 +151,7 @@ def test_istegi_gonder():
         veri = {
             "DurakID": DURAK_ID,
             "OtobusID": OTOBUS_ID,
-            "YoloGuvenSkoru": 0.94,
+            "YoloGuvenSkoru": 0.94, "Kaynak": 3,
         }
         cevap = requests.post(API_URL, json=veri, timeout=5)
         print(f"[TEST MODU] Durum Kodu: {cevap.status_code}")
@@ -223,7 +223,7 @@ def gorselden_test(gorsel_yolu):
             json={
                 "DurakID": DURAK_ID,
                 "OtobusID": OTOBUS_ID,
-                "YoloGuvenSkoru": round(en_yuksek, 4),
+                "YoloGuvenSkoru": round(en_yuksek, 4), "Kaynak": 4,
             },
             timeout=5,
         )
@@ -393,7 +393,7 @@ def main():
                                 json={
                                     "DurakID": DURAK_ID,
                                     "OtobusID": OTOBUS_ID,
-                                    "YoloGuvenSkoru": round(en_yuksek_guven, 4),
+                                    "YoloGuvenSkoru": round(en_yuksek_guven, 4), "Kaynak": 4 if "--video" in sys.argv else 1,
                                 },
                                 timeout=5,
                             )

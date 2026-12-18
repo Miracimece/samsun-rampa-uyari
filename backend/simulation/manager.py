@@ -222,7 +222,7 @@ class SimulasyonYoneticisi:
                     "DurakAdi": motor.oturum.durak_adi,
                     "OtobusID": motor.oturum.otobus_id,
                     "Plaka": motor.oturum.plaka,
-                    "YoloGuvenSkoru": motor.oturum.guven_skoru,
+                    "YoloGuvenSkoru": round(motor.oturum.guven_skoru * 100, 2),
                     "Kaynak": repo.KAYNAK_SIMULASYON,
                 },
             )
@@ -400,6 +400,7 @@ class SimulasyonYoneticisi:
                 {
                     "LogID": int(satir["LogID"]),
                     "OnayDurumu": 2,
+                    "SistemKapatti": True,
                     "RampaAktifEdildi": False,
                     "mesaj": "Simülasyon operatör tarafından iptal edildi.",
                 },

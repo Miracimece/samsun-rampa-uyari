@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Header, Query, Response
+from fastapi import APIRouter, Path, Header, Query, Response
 from fastapi.responses import StreamingResponse
 
 from schemas import (
@@ -37,7 +37,7 @@ async def simulasyon_baslat(veri: SimulasyonBaslatIstek, response: Response):
     response_model=SimulasyonDurum,
     summary="Oturumun canlı durumu ve geçiş geçmişi",
 )
-async def simulasyon_durum(simulasyon_id: int):
+async def simulasyon_durum(simulasyon_id: int = Path(gt=0, le=2147483647)):
     return await yonetici.durum(simulasyon_id)
 
 
@@ -47,7 +47,7 @@ async def simulasyon_durum(simulasyon_id: int):
     summary="Simülasyon oturum geçmişi",
 )
 async def simulasyon_gecmis(
-    otobus_id: int | None = Query(default=None, gt=0),
+    otobus_id: int | None = Query(default=None, gt=0, le=2147483647),
     durum: str | None = Query(default=None, max_length=30),
     limit: int = Query(default=50, ge=1, le=200),
 ):
@@ -59,7 +59,7 @@ async def simulasyon_gecmis(
     response_model=SimulasyonIptalCevap,
     summary="Bekleyen simülasyonu iptal et",
 )
-async def simulasyon_iptal(simulasyon_id: int):
+async def simulasyon_iptal(simulasyon_id: int = Path(gt=0, le=2147483647)):
     return await yonetici.iptal(simulasyon_id)
 
 
@@ -68,7 +68,7 @@ async def simulasyon_iptal(simulasyon_id: int):
     summary="Oturuma özel SSE akışı (Last-Event-ID destekli)",
 )
 async def simulasyon_olaylar(
-    simulasyon_id: int,
+    simulasyon_id: int = Path(gt=0, le=2147483647),
     son_olay_id: int = Query(default=0, ge=0),
     last_event_id: str | None = Header(default=None, alias="Last-Event-ID"),
 ):

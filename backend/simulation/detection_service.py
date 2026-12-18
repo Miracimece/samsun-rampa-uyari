@@ -29,7 +29,7 @@ def skor_normalize(deger: float) -> float:
 def senaryoyu_coz(senaryo: Senaryo, istek) -> dict:
     """İstekteki override'ları senaryoya uygular ve karar zincirini doğrular."""
     skor = skor_normalize(istek.GuvenSkoru)
-    if not guven_gecerli_mi(skor / 100.0):
+    if not guven_gecerli_mi(istek.GuvenSkoru if istek.GuvenSkoru <= 1 else istek.GuvenSkoru / 100):
         raise ValueError(
             f"Güven skoru eşiğin altında (%{skor:.2f}). "
             "Bu tespit sürücüye gönderilmez."

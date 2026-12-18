@@ -111,7 +111,10 @@ class FakeCursor:
                 "55 SBB 011" if params[1] == 1 else "55 SBB 002",
             )
 
-        elif s.startswith("SELECT TOP 10"):
+        elif s.startswith("SELECT COUNT_BIG(*) FROM TESPITLOGLARI"):
+            self._tek = (len(self.conn.kayitlar),)
+
+        elif s.startswith(("SELECT TOP 10", "SELECT T.LOGID,")):
             self._tum = [
                 SimpleNamespace(
                     LogID=log_id,
@@ -127,7 +130,10 @@ class FakeCursor:
                 for log_id, k in sorted(
                     self.conn.kayitlar.items(), reverse=True
                 )
-            ]
+                if ("T.KAYNAK = ?" not in s or k["Kaynak"] == params[0])
+                and ("T.OTOBUSID = ?" not in s or k["OtobusID"] == params[-1])
+                and ("T.ONAYDURUMU = 0" not in s or k["OnayDurumu"] == 0)
+            ][:10 if "TOP 10" in s else None]
 
         elif s.startswith("SELECT COUNT(*) FROM DURAKLAR"):
             self._tek = (1 if params[0] in self.conn.sim_duraklar else 0,)
@@ -290,7 +296,7 @@ class FakeCursor:
                 and olay["OlayID"] > params[2]
             ][: params[0]]
 
-        elif s.startswith("SELECT COUNT(*) AS TOPLAM") and "SIMULASYONOTURUMLARI" in s:
+        elif s.startswith("SELECT COUNT(*) AS TOPLAM") and "FROM TESPITLOGLARI" not in s and "SIMULASYONOTURUMLARI" in s:
             otlar = list(self.conn.sim_oturumlar.values())
             self._tek = (
                 len(otlar),
@@ -335,6 +341,10 @@ class FakeCursor:
                 sum(1 for k in kayitlar if k["OnayDurumu"] == 2),
                 sum(1 for k in kayitlar if k["OnayDurumu"] == 0),
                 sum(k["YoloGuvenSkoru"] for k in kayitlar) / toplam if toplam else 0,
+                sum(1 for ot in self.conn.sim_oturumlar.values()
+                    if ot["Durum"] in ("CANCELLED", "HATA", "TIMEOUT")
+                    and self.conn.kayitlar.get(ot["LogID"]) in kayitlar
+                    and self.conn.kayitlar[ot["LogID"]]["OnayDurumu"] == 2),
             )
 
         elif s.startswith("SELECT COUNT(*) FROM TESPITLOGLARI") and "KAYNAK = 2" in s:
