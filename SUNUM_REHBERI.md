@@ -6,7 +6,12 @@
    `SUNUM_BASLAT.bat` dosyasını açın.
 2. Açılan pencerede listeden **doğru durak ID'sini** girin. Video görüntüsünden
    durak otomatik belirlenmez; ses kayıt için seçtiğiniz durağı söyler.
-   Hata ve uyarıları kontrol edin. Betik paneli açar ve
+   Hata ve uyarıları kontrol edin. Ardından ekran düzeni olarak **1: Tam ekran**
+   veya **2: Ayarlanabilir pencere** seçin. 2 seçilirse şoför penceresinde
+   `Windows + Sağ Ok`, panel penceresinde `Windows + Sol Ok` ile yan yana
+   yerleştirebilir, pencere kenarlarını sürükleyerek boyutu değiştirebilirsiniz.
+   Şoför ekranında `F11` tam ekranı açar/kapatır.
+   Betik paneli açar ve
    masaüstü şoför ekranını başlatır. Sunum videosunu masaüstü ekranından başlatın.
 3. **Önemli:** Sunum başlatıcısı, masaüstü ekranında yalnızca başlatma
    sonrasındaki yeni talepleri gösterir. Önceden bekleyen talepler silinmez,

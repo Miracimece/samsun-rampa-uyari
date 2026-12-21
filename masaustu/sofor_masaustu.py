@@ -394,7 +394,15 @@ class SoforUygulamasi:
         self.root = root
         self.root.title("Şoför Rampa Onayı — Samsun Ulaşım")
         self.root.configure(fg_color=RENK["bg"])
-        self.root.attributes("-fullscreen", True)
+        if "--pencere" in sys.argv:
+            # Yan yana kullanımda kontrolleri daralan pencereye sığdır.
+            ctk.set_widget_scaling(0.60)
+            genislik = max(720, root.winfo_screenwidth() // 2)
+            yukseklik = max(600, root.winfo_screenheight() - 100)
+            self.root.geometry(f"{genislik}x{yukseklik}")
+            self.root.minsize(720, 600)
+        else:
+            self.root.attributes("-fullscreen", True)
         self.root.protocol("WM_DELETE_WINDOW", self.kapat)
 
         self._istek_no = 0
@@ -518,8 +526,9 @@ class SoforUygulamasi:
     def _calisma_alani_kur(self) -> None:
         govde = ctk.CTkFrame(self.root, fg_color=RENK["bg"])
         govde.grid(row=1, column=0, sticky="nsew", padx=28, pady=22)
-        govde.grid_columnconfigure(0, weight=3, minsize=620)
-        govde.grid_columnconfigure(1, weight=1, minsize=300)
+        pencere = "--pencere" in sys.argv
+        govde.grid_columnconfigure(0, weight=3, minsize=390 if pencere else 620)
+        govde.grid_columnconfigure(1, weight=1, minsize=190 if pencere else 300)
         govde.grid_rowconfigure(0, weight=1)
 
         ana = ctk.CTkFrame(

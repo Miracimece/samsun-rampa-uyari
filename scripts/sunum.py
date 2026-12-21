@@ -38,6 +38,17 @@ def durak_sec(cur):
         raise RuntimeError("Geçerli bir durak ID girilmedi; sunum başlatılmadı.") from exc
 
 
+def ekran_duzeni_sec():
+    print("\nEkran düzeni: 1 = Tam ekran, 2 = Ayarlanabilir pencere (yan yana)")
+    while True:
+        secim = input("Seçim [1/2, boş = 1]: ").strip()
+        if secim in ("", "1"):
+            return False
+        if secim == "2":
+            return True
+        print("Lütfen 1 veya 2 girin.")
+
+
 def hazirla():
     print("SQL Server bağlantısı kontrol ediliyor...", flush=True)
     try:
@@ -100,6 +111,7 @@ def main():
         if kontrol.connect_ex(("127.0.0.1", 8000)) == 0:
             raise RuntimeError("8000 portu açık. İkinci backend başlatılmadı.")
     arac, durak, son_log_id = hazirla()
+    pencere_modu = ekran_duzeni_sec()
     server = uvicorn.Server(uvicorn.Config("main:app", host="127.0.0.1", port=PORT))
     sunucu = threading.Thread(target=server.run, daemon=True)
     sunucu.start()
@@ -118,10 +130,15 @@ def main():
             requests.get(URL + endpoint, timeout=10).raise_for_status()
         print("Panel", URL, "Video", video, flush=True)
         webbrowser.open(URL)
+        if pencere_modu:
+            print("Yan yana: şoför penceresini seçip Windows + Sağ Ok, "
+                  "paneli seçip Windows + Sol Ok kullanın.", flush=True)
         env = dict(os.environ, API_URL=URL, MIN_GUVEN='0.75', DURAK_ID=str(durak),
                    SUNUM_OTOBUS_ID=str(arac), SUNUM_BASLANGIC_LOG_ID=str(son_log_id))
-        subprocess.run([sys.executable, 'masaustu/sofor_masaustu.py', '--video', str(video)],
-                       env=env, check=True)
+        komut = [sys.executable, 'masaustu/sofor_masaustu.py', '--video', str(video)]
+        if pencere_modu:
+            komut.append('--pencere')
+        subprocess.run(komut, env=env, check=True)
         input("Paneli ve raporu inceleyebilirsiniz. Sunucuyu kapatmak için Enter.")
     finally:
         server.should_exit = True

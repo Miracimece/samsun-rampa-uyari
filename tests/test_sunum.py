@@ -5,6 +5,16 @@ from pathlib import Path
 import pytest
 
 
+def test_ekran_duzeni_secimi(monkeypatch):
+    from scripts.sunum import ekran_duzeni_sec
+
+    yanitlar = iter(["yanlis", "2", "", "1"])
+    monkeypatch.setattr("builtins.input", lambda _: next(yanitlar))
+    assert ekran_duzeni_sec() is True
+    assert ekran_duzeni_sec() is False
+    assert ekran_duzeni_sec() is False
+
+
 def test_sunum_duragi_acikca_secilir(monkeypatch):
     from scripts.sunum import durak_sec
 
