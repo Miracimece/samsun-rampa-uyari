@@ -4,8 +4,8 @@
 
 1. Bu bilgisayarda SQL Server çalışıyor olmalı. Proje klasöründeki
    `SUNUM_BASLAT.bat` dosyasını açın.
-2. Ekran düzeni olarak **1: Tam ekran**
-   veya **2: Ayarlanabilir pencere** seçin. 2 seçilirse şoför penceresinde
+2. Açılan pencereden **Tam ekran**
+   veya **Ayarlanabilir pencere** seçin. Ayarlanabilir pencere seçilirse şoför penceresinde
    `Windows + Sağ Ok`, panel penceresinde `Windows + Sol Ok` ile yan yana
    yerleştirebilir, pencere kenarlarını sürükleyerek boyutu değiştirebilirsiniz.
    Şoför ekranında `F11` tam ekranı açar/kapatır.

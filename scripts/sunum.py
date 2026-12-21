@@ -25,14 +25,36 @@ URL = f"http://127.0.0.1:{PORT}"
 
 
 def ekran_duzeni_sec():
-    print("\nEkran düzeni: 1 = Tam ekran, 2 = Ayarlanabilir pencere (yan yana)")
-    while True:
-        secim = input("Seçim [1/2, boş = 1]: ").strip()
-        if secim in ("", "1"):
-            return False
-        if secim == "2":
-            return True
-        print("Lütfen 1 veya 2 girin.")
+    import customtkinter as ctk
+
+    ctk.set_appearance_mode("light")
+    pencere = ctk.CTk()
+    pencere.title("Samsun Ulaşım — Ekran düzeni")
+    pencere.geometry("520x300")
+    pencere.resizable(False, False)
+    pencere.configure(fg_color="#f4f6fa")
+    sonuc = [None]
+
+    def sec(pencere_modu):
+        sonuc[0] = pencere_modu
+        pencere.destroy()
+
+    ctk.CTkLabel(pencere, text="Sunum ekranını seçin",
+                 font=("Segoe UI", 22, "bold"), text_color="#0f172a").pack(pady=(28, 6))
+    ctk.CTkLabel(pencere, text="Sergide kullanacağınız düzene göre seçebilirsiniz.",
+                 font=("Segoe UI", 13), text_color="#64748b").pack(pady=(0, 22))
+    ctk.CTkButton(pencere, text="Tam ekran", width=320, height=42,
+                  fg_color="#0284c7", hover_color="#0369a1",
+                  command=lambda: sec(False)).pack(pady=(0, 10))
+    ctk.CTkButton(pencere, text="Ayarlanabilir pencere · Yan yana", width=320, height=42,
+                  fg_color="#ffffff", hover_color="#e2e8f0", text_color="#0f172a",
+                  border_width=1, border_color="#cbd5e1",
+                  command=lambda: sec(True)).pack()
+    ctk.CTkLabel(pencere, text="Kapatırsanız sunum başlamaz.",
+                 font=("Segoe UI", 11), text_color="#64748b").pack(pady=(16, 0))
+    pencere.protocol("WM_DELETE_WINDOW", pencere.destroy)
+    pencere.mainloop()
+    return sonuc[0]
 
 
 def hazirla():
@@ -93,6 +115,9 @@ def main():
             raise RuntimeError("8000 portu açık. İkinci backend başlatılmadı.")
     arac, son_log_id = hazirla()
     pencere_modu = ekran_duzeni_sec()
+    if pencere_modu is None:
+        print("Sunum iptal edildi.")
+        return
     server = uvicorn.Server(uvicorn.Config("main:app", host="127.0.0.1", port=PORT))
     sunucu = threading.Thread(target=server.run, daemon=True)
     sunucu.start()

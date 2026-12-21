@@ -6,13 +6,39 @@ import pytest
 
 
 def test_ekran_duzeni_secimi(monkeypatch):
+    import customtkinter as ctk
     from scripts.sunum import ekran_duzeni_sec
 
-    yanitlar = iter(["yanlis", "2", "", "1"])
-    monkeypatch.setattr("builtins.input", lambda _: next(yanitlar))
+    secim = {"metin": None}
+    dugmeler = {}
+
+    class Pencere:
+        def title(self, *a): pass
+        def geometry(self, *a): pass
+        def resizable(self, *a): pass
+        def configure(self, *a, **k): pass
+        def protocol(self, *a): pass
+        def destroy(self): pass
+        def mainloop(self):
+            if secim["metin"]:
+                dugmeler[secim["metin"]]()
+
+    class Eleman:
+        def __init__(self, *a, **k):
+            if "command" in k:
+                dugmeler[k["text"]] = k["command"]
+        def pack(self, *a, **k): pass
+
+    monkeypatch.setattr(ctk, "CTk", Pencere)
+    monkeypatch.setattr(ctk, "CTkLabel", Eleman)
+    monkeypatch.setattr(ctk, "CTkButton", Eleman)
+    monkeypatch.setattr(ctk, "set_appearance_mode", lambda *_: None)
+    secim["metin"] = "Tam ekran"
+    assert ekran_duzeni_sec() is False
+    secim["metin"] = "Ayarlanabilir pencere · Yan yana"
     assert ekran_duzeni_sec() is True
-    assert ekran_duzeni_sec() is False
-    assert ekran_duzeni_sec() is False
+    secim["metin"] = None
+    assert ekran_duzeni_sec() is None
 
 
 def test_ortak_durak_secimi_dogrulanir(client):
