@@ -15,22 +15,13 @@ def test_ekran_duzeni_secimi(monkeypatch):
     assert ekran_duzeni_sec() is False
 
 
-def test_sunum_duragi_acikca_secilir(monkeypatch):
-    from scripts.sunum import durak_sec
-
-    class Cursor:
-        def execute(self, sql):
-            assert "Duraklar" in sql
-
-        def fetchall(self):
-            return [(4, "Canik Belediyesi"), (25, "Türkiye")]
-
-    monkeypatch.delenv("DURAK_ID", raising=False)
-    monkeypatch.setattr("builtins.input", lambda _: "25")
-    assert durak_sec(Cursor()) == 25
-    monkeypatch.setattr("builtins.input", lambda _: "")
-    with pytest.raises(RuntimeError, match="durak ID"):
-        durak_sec(Cursor())
+def test_ortak_durak_secimi_dogrulanir(client):
+    assert client.put("/api/secili-durak", json={"DurakID": 1}).json() == {"DurakID": 1}
+    assert client.get("/api/secili-durak").json() == {"DurakID": 1}
+    assert client.put("/api/secili-durak", json={"DurakID": 999}).status_code == 404
+    assert client.get("/api/secili-durak").json() == {"DurakID": 1}
+    assert client.put("/api/secili-durak", json={"DurakID": 4}).json() == {"DurakID": 4}
+    assert client.get("/api/secili-durak").json() == {"DurakID": 4}
 
 
 @pytest.mark.skipif(not os.getenv("PROVA_VIDEO"), reason="Prova için PROVA_VIDEO belirtin")

@@ -1071,14 +1071,14 @@
                 </div>
                 <div class="panel-body">
                     <p style="font-size:0.82rem; color:var(--text-muted); margin-bottom:16px;">
-                        Kamera istemcisi çalışmadan da durak ve otobüs seçerek <strong>gerçek</strong> tespit kaydı gönderebilirsiniz.
+                        Durak seçimi masaüstüyle paylaşılır. Buradan manuel test kaydı gönderebilirsiniz.
                         Onay yine şoför ekranından verilir. Donanımsız, ayrı senaryo akışı için
                         <a href="/simulasyon" style="color:var(--primary); font-weight:700; text-decoration:none;">Simülasyon Merkezi</a>'ni kullanın.
                     </p>
                     <form id="simulasyonFormu" onsubmit="tespitGonder(event)">
                         <div class="form-row">
                             <label class="form-label" for="selectDurak">Hedef Durak</label>
-                            <select id="selectDurak" class="form-control" required>
+                            <select id="selectDurak" class="form-control" required onchange="durakSeciminiKaydet()">
                                 <option value="">Duraklar yükleniyor...</option>
                             </select>
                         </div>
@@ -1278,14 +1278,47 @@
                 document.getElementById('seriDurak').textContent = toplamDurak;
 
                 const durakSelect = document.getElementById('selectDurak');
-                durakSelect.innerHTML = duraklar.map(d =>
+                durakSelect.innerHTML = '<option value="">Durak seçin</option>' + duraklar.map(d =>
                     `<option value="${d.DurakID}">${d.DurakAdi} ${d.KonumIlce ? '(' + d.KonumIlce + ')' : ''}</option>`
                 ).join('');
+                await seciliDuragiYukle();
 
                 otobuslerList = otobusler;
                 simulasyonSecenekleriniCiz();
             } catch (err) {
                 console.error("Meta veriler yüklenemedi:", err);
+            }
+        }
+
+        let durakKaydediliyor = false;
+        async function seciliDuragiYukle() {
+            if (durakKaydediliyor) return;
+            const r = await fetch('/api/secili-durak', {cache:'no-store'});
+            if (!r.ok) throw new Error('Ortak durak alınamadı');
+            const veri = await r.json();
+            if (!durakKaydediliyor) {
+                document.getElementById('selectDurak').value = veri.DurakID ? String(veri.DurakID) : '';
+            }
+        }
+
+        async function durakSeciminiKaydet() {
+            const secim = document.getElementById('selectDurak');
+            if (!secim.value) return false;
+            durakKaydediliyor = true;
+            try {
+                const r = await fetch('/api/secili-durak', {
+                    method:'PUT', headers:{'Content-Type':'application/json'},
+                    body:JSON.stringify({DurakID:Number(secim.value)})
+                });
+                if (!r.ok) throw new Error('Durak kaydedilemedi');
+                document.getElementById('formGeriBildirim').textContent = 'Durak seçimi masaüstüyle paylaşıldı.';
+                return true;
+            } catch (err) {
+                secim.value = '';
+                document.getElementById('formGeriBildirim').textContent = 'Durak seçilemedi. Bağlantıyı kontrol edin.';
+                return false;
+            } finally {
+                durakKaydediliyor = false;
             }
         }
 
@@ -1502,6 +1535,7 @@
 
         async function tespitGonder(e) {
             e.preventDefault();
+            if (!(await durakSeciminiKaydet())) return;
             const btn = document.getElementById('btnGonder');
             const fb = document.getElementById('formGeriBildirim');
             btn.disabled = true;
@@ -1636,6 +1670,7 @@
         }
 
         metaVerileriYukle();
+        setInterval(() => seciliDuragiYukle().catch(console.error), 2000);
         samulasVerisiniYukle();
         loglariGetir();
         canliBaglantiyiBaslat();

@@ -361,7 +361,9 @@ def test_video_tespiti_secili_otobuse_gonderir(monkeypatch):
         return SimpleNamespace(status_code=201, json=lambda: {"LogID": 321}, text="")
 
     monkeypatch.setattr(sofor_masaustu.requests, "post", sahte_post)
-    monkeypatch.setenv("DURAK_ID", "25")
+    monkeypatch.setattr(sofor_masaustu.requests, "get", lambda *a, **k:
+                        SimpleNamespace(raise_for_status=lambda: None,
+                                        json=lambda: {"DurakID": 25}))
     uyg = SahteVideoUygulamasi()
     SoforUygulamasi._video_tespit_gonder(uyg, 0.9123)
 
@@ -370,6 +372,20 @@ def test_video_tespiti_secili_otobuse_gonderir(monkeypatch):
     assert cagri["json"]["DurakID"] == 25
     assert cagri["json"]["YoloGuvenSkoru"] == 0.91
     assert uyg.son_tespit_gonderme > 0
+
+
+def test_durak_secilmeden_video_tespiti_gonderilmez(monkeypatch):
+    import queue
+    monkeypatch.setattr(sofor_masaustu.requests, "get", lambda *a, **k:
+                        SimpleNamespace(raise_for_status=lambda: None,
+                                        json=lambda: {"DurakID": None}))
+    def post_etme(*a, **k):
+        raise AssertionError("Durak seçilmeden tespit gönderilmemeli")
+    monkeypatch.setattr(sofor_masaustu.requests, "post", post_etme)
+    uyg = SahteVideoUygulamasi()
+    uyg.kuyruk = queue.Queue()
+    SoforUygulamasi._video_tespit_gonder(uyg, 0.92)
+    assert uyg.kuyruk.get_nowait() == ("durak_hatasi", "Önce durak seçin")
 
 
 def test_masaustu_arac_bazli_bekleyen_sorgusu(monkeypatch):

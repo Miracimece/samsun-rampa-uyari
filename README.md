@@ -109,6 +109,11 @@ Masaüstü kiosk:
 python masaustu/sofor_masaustu.py
 ```
 
+Sunumda web panelindeki **Hedef Durak** ile masaüstündeki **Durak** seçimi
+ortaktır. İki ekrandan biri değiştirildiğinde diğeri kısa süre içinde güncellenir;
+video tespitinden önce durak seçilmelidir. Ses, oluşan tespit kaydındaki durağı
+okur. Ortak seçim sunucu yeniden başlatıldığında sıfırlanır.
+
 ## API Özeti
 
 | Method | Endpoint | Açıklama |

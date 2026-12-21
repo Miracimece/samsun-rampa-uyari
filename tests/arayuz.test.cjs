@@ -95,3 +95,19 @@ test('Yeni konuşma önceki zamanlanmış durağın sesini iptal eder', () => {
     assert.equal(soylendi.length, 1);
     assert.match(soylendi[0], /Türkiye/);
 });
+
+test('Web durağı kaydeder ve masaüstünün değiştirdiği seçimi alır', async () => {
+    let ortak = null;
+    const p = ekran('panel', 'let durakKaydediliyor = false', 'function simulasyonSecenekleriniCiz', {
+        fetch: async (_url, opts = {}) => {
+            if (opts.method === 'PUT') ortak = JSON.parse(opts.body).DurakID;
+            return {ok: true, json: async () => ({DurakID: ortak})};
+        }
+    });
+    p.eleman.selectDurak = {value:'25'};
+    assert.equal(await p.durakSeciminiKaydet(), true);
+    assert.equal(ortak, 25);
+    ortak = 4;
+    await p.seciliDuragiYukle();
+    assert.equal(p.eleman.selectDurak.value, '4');
+});

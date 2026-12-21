@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 import json
 from pathlib import Path
 from typing import List
+from pydantic import BaseModel, Field
 
 import pyodbc
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
@@ -102,6 +103,27 @@ app = FastAPI(
 )
 
 app.include_router(simulation_router)
+
+class DurakSecimi(BaseModel):
+    DurakID: int = Field(gt=0, le=2147483647, strict=True)
+
+
+@app.get("/api/secili-durak")
+def secili_durak_getir():
+    return {"DurakID": getattr(app.state, "secili_durak_id", None)}
+
+
+@app.put("/api/secili-durak")
+def secili_durak_degistir(secim: DurakSecimi, conn=Depends(get_db)):
+    cursor = conn.cursor()
+    try:
+        cursor.execute("SELECT COUNT(*) FROM Duraklar WHERE DurakID = ?", secim.DurakID)
+        if not cursor.fetchone()[0]:
+            raise HTTPException(status_code=404, detail="Durak bulunamadı.")
+        app.state.secili_durak_id = secim.DurakID
+        return {"DurakID": secim.DurakID}
+    finally:
+        cursor.close()
 
 
 @app.exception_handler(SimulasyonHatasi)

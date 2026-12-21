@@ -428,6 +428,9 @@ class SoforUygulamasi:
         self._ses_bildirim_kimligi: str | None = None
 
         self.otobusler: list[dict[str, Any]] = []
+        self.duraklar: dict[str, int] = {}
+        self._durak_kayit_sirasi = 0
+        self._durak_kaydediliyor = False
         self.secenekler: dict[str, int] = {}
         self.secili_id = int(os.getenv("SUNUM_OTOBUS_ID") or ayar_yukle())
         self.aktif_log: dict[str, Any] | None = None
@@ -448,6 +451,7 @@ class SoforUygulamasi:
         self.root.after(150, self._baslangic)
         self.root.after(10000, self._yenile)
         threading.Thread(target=self._sse_dinle, daemon=True).start()
+        threading.Thread(target=self._duraklari_izle, daemon=True).start()
         if not self.video_dosyasi:
             # Kamera canlı önizlemesi eskisi gibi açılır; video kullanıcı Başlat
             # diyene kadar hiç okunmaz (uygulama açılışında otomatik oynamaz).
@@ -566,12 +570,14 @@ class SoforUygulamasi:
 
         arac_satiri = ctk.CTkFrame(ana, fg_color="transparent")
         arac_satiri.grid(row=1, column=0, sticky="ew", padx=26, pady=(0, 16))
+        arac_satiri_icerik = ctk.CTkFrame(arac_satiri, fg_color="transparent")
+        arac_satiri_icerik.pack(anchor="w")
         ctk.CTkLabel(
-            arac_satiri, text="Aracım", font=YAZI["govde"],
+            arac_satiri_icerik, text="Aracım", font=YAZI["govde"],
             text_color=RENK["muted"], anchor="w",
         ).pack(side="left", padx=(0, 14))
         self.arac_combo = ctk.CTkComboBox(
-            arac_satiri, values=[], state="readonly", font=YAZI["govde"],
+            arac_satiri_icerik, values=[], state="readonly", font=YAZI["govde"],
             width=300, height=38, corner_radius=8,
             fg_color=RENK["panel"], border_color=RENK["border_hover"],
             button_color=RENK["primary"], button_hover_color=RENK["primary_hover"],
@@ -582,6 +588,23 @@ class SoforUygulamasi:
             command=lambda _: self._secim_degisti(),
         )
         self.arac_combo.pack(side="left")
+        durak_satiri = ctk.CTkFrame(arac_satiri, fg_color="transparent")
+        durak_satiri.pack(anchor="w", pady=(8, 0))
+        ctk.CTkLabel(
+            durak_satiri, text="Durak", font=YAZI["govde"],
+            text_color=RENK["muted"],
+        ).pack(side="left", padx=(0, 14))
+        self.durak_combo = ctk.CTkComboBox(
+            durak_satiri, values=["Duraklar yükleniyor"], state="disabled",
+            font=YAZI["govde"], width=300, height=38,
+            fg_color=RENK["panel"], border_color=RENK["border_hover"],
+            button_color=RENK["primary"], button_hover_color=RENK["primary_hover"],
+            dropdown_fg_color=RENK["panel"], dropdown_hover_color=RENK["primary_light"],
+            dropdown_text_color=RENK["text"], text_color=RENK["text"],
+            command=self._durak_secildi,
+        )
+        self.durak_combo.set("Duraklar yükleniyor")
+        self.durak_combo.pack(side="left")
 
         self.hero_kutu = ctk.CTkFrame(
             ana, fg_color=RENK["panel2"], corner_radius=12,
@@ -998,12 +1021,17 @@ class SoforUygulamasi:
     def _video_tespit_gonder(self, guven: float) -> None:
         """Doğrulanmış video tespitini API'ye bildirir; onay akışı SSE'den döner."""
         try:
-            from yolo import kamera_istemci as kc
-
+            secim = requests.get(API_URL + "/api/secili-durak", timeout=5)
+            secim.raise_for_status()
+            durak_id = secim.json().get("DurakID")
+            if not durak_id:
+                logger.warning("Video tespiti gönderilmedi: önce durak seçin")
+                self.kuyruk.put(("durak_hatasi", "Önce durak seçin"))
+                return
             cevap = requests.post(
                 API_URL + "/api/tespit",
                 json={
-                    "DurakID": int(os.getenv("DURAK_ID", str(kc.DURAK_ID))),
+                    "DurakID": int(durak_id),
                     "OtobusID": int(self.secili_id),
                     "Kaynak": 4,
                     "YoloGuvenSkoru": round(float(guven), 2),
@@ -1020,9 +1048,13 @@ class SoforUygulamasi:
                 )
         except Exception:
             logger.exception("Video tespiti API'ye gönderilemedi")
+            self.kuyruk.put(("durak_hatasi", "Tespit gönderilemedi; bağlantıyı kontrol edin"))
 
     def _video_baslat(self) -> None:
         if self.oynatiliyor:
+            return
+        if self._durak_kaydediliyor or self.durak_combo.get() not in self.duraklar:
+            self.video_bilgi.configure(text="Önce durak seçin", text_color=RENK["red"])
             return
         dosya = self.video_dosyasi
         if not dosya or not Path(dosya).is_file():
@@ -1327,6 +1359,30 @@ class SoforUygulamasi:
                 break
             if olay == "filo":
                 self._filo_yuklendi(veri)
+            elif olay == "duraklar":
+                sira, duraklar, secili = veri
+                if sira == self._durak_kayit_sirasi and not self._durak_kaydediliyor:
+                    self.duraklar = {f'{d["DurakAdi"]} (#{d["DurakID"]})': int(d["DurakID"])
+                                     for d in duraklar}
+                    self.durak_combo.configure(values=list(self.duraklar) or ["Durak bulunamadı"],
+                                               state="readonly" if self.duraklar else "disabled")
+                    etiket = next((ad for ad, kimlik in self.duraklar.items()
+                                   if kimlik == secili), "Durak seçin")
+                    self.durak_combo.set(etiket)
+            elif olay == "durak_kayit":
+                sira, hata = veri
+                if sira == self._durak_kayit_sirasi:
+                    self._durak_kaydediliyor = False
+                    self.durak_combo.configure(state="readonly" if self.duraklar else "disabled")
+                    if hata:
+                        self.durak_combo.set("Durak seçin")
+                        self.video_bilgi.configure(text=hata, text_color=RENK["red"])
+            elif olay == "durak_baglanti_hatasi":
+                if veri == self._durak_kayit_sirasi and not self._durak_kaydediliyor:
+                    self.durak_combo.set("Bağlantı yok")
+                    self.durak_combo.configure(state="disabled")
+            elif olay == "durak_hatasi":
+                self.video_bilgi.configure(text=veri, text_color=RENK["red"])
             elif olay == "karar":
                 self._karar_sonucu(*veri)
             elif olay == "baglanti":
@@ -1371,6 +1427,38 @@ class SoforUygulamasi:
             if int(otobus["OtobusID"]) == self.secili_id:
                 return str(otobus.get("Plaka", ""))
         return ""
+
+    def _duraklari_izle(self) -> None:
+        while not self.durdur.is_set():
+            sira = self._durak_kayit_sirasi
+            try:
+                liste = requests.get(API_URL + "/api/duraklar", timeout=5)
+                liste.raise_for_status()
+                secim = requests.get(API_URL + "/api/secili-durak", timeout=5)
+                secim.raise_for_status()
+                self.kuyruk.put(("duraklar", (sira, liste.json(), secim.json().get("DurakID"))))
+            except requests.RequestException:
+                self.kuyruk.put(("durak_baglanti_hatasi", sira))
+            self.durdur.wait(2)
+
+    def _durak_secildi(self, etiket: str) -> None:
+        durak_id = self.duraklar.get(etiket)
+        if durak_id is None:
+            return
+        self._durak_kayit_sirasi += 1
+        sira = self._durak_kayit_sirasi
+        self._durak_kaydediliyor = True
+        self.durak_combo.configure(state="disabled")
+
+        def kaydet():
+            try:
+                r = requests.put(API_URL + "/api/secili-durak", json={"DurakID": durak_id}, timeout=5)
+                r.raise_for_status()
+                self.kuyruk.put(("durak_kayit", (sira, None)))
+            except requests.RequestException:
+                self.kuyruk.put(("durak_kayit", (sira, "Durak seçilemedi; bağlantıyı kontrol edin")))
+
+        threading.Thread(target=kaydet, daemon=True).start()
 
     def _talep_goster(self, log: dict[str, Any]) -> None:
         if self.sayac_kimliği:
