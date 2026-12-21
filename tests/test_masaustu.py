@@ -63,6 +63,20 @@ def test_pencere_boyutu_ekrani_asmaz():
     assert hesapla("Ekrana sığdır", 1280, 720) == (1280, 640)
 
 
+def test_olcek_uygulamasi_tam_ekran_pencere_sinirlarini_acar(monkeypatch):
+    islemler = []
+    monkeypatch.setattr(sofor_masaustu.ctk, "set_widget_scaling",
+                        lambda oran: islemler.append(("olcek", oran)))
+    root = SimpleNamespace(
+        minsize=lambda w, h: islemler.append(("min", w, h)),
+        maxsize=lambda w, h: islemler.append(("max", w, h)),
+        winfo_screenwidth=lambda: 1920,
+        winfo_screenheight=lambda: 1080,
+    )
+    sofor_masaustu.gorunum_olcegi_uygula(root, 1.1)
+    assert islemler == [("olcek", 1.1), ("min", 360, 400), ("max", 3840, 2160)]
+
+
 def test_gorunum_ayarlari_diger_tercihleri_korur(monkeypatch, tmp_path):
     monkeypatch.setattr(sofor_masaustu, "CONFIG_YOLU", tmp_path / "config.json")
     ayar_kaydet(7)

@@ -251,6 +251,13 @@ def gorunum_ayari_kaydet(boyut: str, olcek: str) -> None:
     _ayar_yaz(veri)
 
 
+def gorunum_olcegi_uygula(root: ctk.CTk, olcek: float) -> None:
+    """CustomTkinter ölçek değişimindeki geçici pencere sınırını kaldırır."""
+    ctk.set_widget_scaling(olcek)
+    root.minsize(360, 400)
+    root.maxsize(root.winfo_screenwidth() * 2, root.winfo_screenheight() * 2)
+
+
 def otobusleri_getir() -> list[dict[str, Any]]:
     cevap = requests.get(API_URL + "/api/otobusler", timeout=5)
     cevap.raise_for_status()
@@ -431,14 +438,13 @@ class SoforUygulamasi:
         self.pencere_boyutu = ayarlar.get("PencereBoyutu", "Ekrana sığdır")
         if self.pencere_boyutu not in PENCERE_BOYUTLARI:
             self.pencere_boyutu = "Ekrana sığdır"
-        ctk.set_widget_scaling(YAZI_OLCEKLERI[self.yazi_olcegi])
+        gorunum_olcegi_uygula(self.root, YAZI_OLCEKLERI[self.yazi_olcegi])
         if "--pencere" in sys.argv:
             genislik, yukseklik = pencere_boyutu_hesapla(
                 ayarlar.get("PencereBoyutu", "Yan yana (ekranın yarısı)"),
                 root.winfo_screenwidth(), root.winfo_screenheight()
             )
             self.root.geometry(f"{genislik}x{yukseklik}")
-            self.root.minsize(360, 400)
         else:
             self.root.attributes("-fullscreen", True)
         self.root.protocol("WM_DELETE_WINDOW", self.kapat)
@@ -650,11 +656,11 @@ class SoforUygulamasi:
         def uygula():
             self.pencere_boyutu = boyut.get()
             self.yazi_olcegi = olcek.get()
-            ctk.set_widget_scaling(YAZI_OLCEKLERI[self.yazi_olcegi])
+            self.root.attributes("-fullscreen", False)
+            gorunum_olcegi_uygula(self.root, YAZI_OLCEKLERI[self.yazi_olcegi])
             en, yukseklik = pencere_boyutu_hesapla(
                 self.pencere_boyutu, self.root.winfo_screenwidth(), self.root.winfo_screenheight()
             )
-            self.root.attributes("-fullscreen", False)
             self.root.geometry(f"{en}x{yukseklik}+0+0")
             gorunum_ayari_kaydet(self.pencere_boyutu, self.yazi_olcegi)
             pencere.destroy()
