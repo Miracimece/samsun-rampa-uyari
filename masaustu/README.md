@@ -21,6 +21,12 @@ Backend ayakta iken:
 py -3.12 masaustu\sofor_masaustu.py
 ```
 
+Üst çubuktaki **Ayarlar** düğmesinden pencere boyutu ve yazı/arayüz ölçeği
+seçilebilir. Bu ayarlar Windows'un monitör çözünürlüğünü değiştirmez; pencere
+boyutunu kullanılabilir ekranla sınırlar. Dar pencerede bölümler alt alta
+geçer ve kaydırılabilir; gerekirse onay ve video alanlarına kaydırın.
+Tam ekranı açıp kapatmak için `F11` kullanın.
+
 Gerekirse ortam değişkenleri:
 
 ```bat

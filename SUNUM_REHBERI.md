@@ -9,6 +9,8 @@
    `Windows + Sağ Ok`, panel penceresinde `Windows + Sol Ok` ile yan yana
    yerleştirebilir, pencere kenarlarını sürükleyerek boyutu değiştirebilirsiniz.
    Şoför ekranında `F11` tam ekranı açar/kapatır.
+   Masaüstü ekranındaki **Ayarlar** ile pencere boyutunu ve yazı ölçeğini
+   değiştirebilirsiniz. Dar görünümde video ve onay alanları için kaydırın.
    Betik paneli açar ve
    masaüstü şoför ekranını başlatır. Sunum videosunu masaüstü ekranından başlatın.
    Video başlamadan önce web panelindeki **Hedef Durak** veya masaüstündeki

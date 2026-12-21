@@ -221,6 +221,36 @@ def ses_acik_kaydet(acik: bool) -> None:
     _ayar_yaz(veri)
 
 
+PENCERE_BOYUTLARI = {
+    "Ekrana sığdır": None,
+    "Yan yana (ekranın yarısı)": "yarim",
+    "1024 × 768": (1024, 768),
+    "1280 × 720": (1280, 720),
+    "1366 × 768": (1366, 768),
+    "1920 × 1080": (1920, 1080),
+}
+YAZI_OLCEKLERI = {"%90": 0.9, "%100": 1.0, "%110": 1.1, "%120": 1.2}
+
+
+def pencere_boyutu_hesapla(secim: str, ekran_en: int, ekran_boy: int) -> tuple[int, int]:
+    """İstenen pencereyi ekrandan taşırmadan hesapla; sistem çözünürlüğünü değiştirme."""
+    en = max(1, int(ekran_en))
+    boy = max(1, int(ekran_boy) - 80)
+    tercih = PENCERE_BOYUTLARI.get(secim)
+    if tercih == "yarim":
+        return max(1, en // 2), boy
+    if isinstance(tercih, tuple):
+        return min(tercih[0], en), min(tercih[1], boy)
+    return en, boy
+
+
+def gorunum_ayari_kaydet(boyut: str, olcek: str) -> None:
+    veri = _ayar_verisi()
+    veri["PencereBoyutu"] = boyut
+    veri["YaziOlcegi"] = olcek
+    _ayar_yaz(veri)
+
+
 def otobusleri_getir() -> list[dict[str, Any]]:
     cevap = requests.get(API_URL + "/api/otobusler", timeout=5)
     cevap.raise_for_status()
@@ -394,13 +424,21 @@ class SoforUygulamasi:
         self.root = root
         self.root.title("Şoför Rampa Onayı — Samsun Ulaşım")
         self.root.configure(fg_color=RENK["bg"])
+        ayarlar = _ayar_verisi()
+        self.yazi_olcegi = ayarlar.get("YaziOlcegi", "%100")
+        if self.yazi_olcegi not in YAZI_OLCEKLERI:
+            self.yazi_olcegi = "%100"
+        self.pencere_boyutu = ayarlar.get("PencereBoyutu", "Ekrana sığdır")
+        if self.pencere_boyutu not in PENCERE_BOYUTLARI:
+            self.pencere_boyutu = "Ekrana sığdır"
+        ctk.set_widget_scaling(YAZI_OLCEKLERI[self.yazi_olcegi])
         if "--pencere" in sys.argv:
-            # Yan yana kullanımda kontrolleri daralan pencereye sığdır.
-            ctk.set_widget_scaling(0.60)
-            genislik = max(720, root.winfo_screenwidth() // 2)
-            yukseklik = max(600, root.winfo_screenheight() - 100)
+            genislik, yukseklik = pencere_boyutu_hesapla(
+                ayarlar.get("PencereBoyutu", "Yan yana (ekranın yarısı)"),
+                root.winfo_screenwidth(), root.winfo_screenheight()
+            )
             self.root.geometry(f"{genislik}x{yukseklik}")
-            self.root.minsize(720, 600)
+            self.root.minsize(360, 400)
         else:
             self.root.attributes("-fullscreen", True)
         self.root.protocol("WM_DELETE_WINDOW", self.kapat)
@@ -485,6 +523,7 @@ class SoforUygulamasi:
         ust.grid_columnconfigure(0, weight=1)
 
         marka = ctk.CTkFrame(ust, fg_color="transparent")
+        self.marka_alani = marka
         marka.grid(row=0, column=0, sticky="w", padx=28, pady=16)
         monogram = ctk.CTkFrame(
             marka, width=42, height=42, corner_radius=8, fg_color=RENK["primary"]
@@ -505,6 +544,13 @@ class SoforUygulamasi:
 
         sag = ctk.CTkFrame(ust, fg_color="transparent")
         sag.grid(row=0, column=1, sticky="e", padx=28)
+        self.ayar_dugmesi = ctk.CTkButton(
+            sag, text="Ayarlar", width=90, height=34, corner_radius=8,
+            font=YAZI["kucuk"], fg_color=RENK["panel2"],
+            hover_color=RENK["border"], text_color=RENK["text"],
+            command=self._ayarlar_ac,
+        )
+        self.ayar_dugmesi.pack(side="right", padx=(10, 0))
         self.saat_etiketi = ctk.CTkLabel(
             sag, text="--:--:--", font=YAZI["saat"], text_color=RENK["text"]
         )
@@ -528,29 +574,93 @@ class SoforUygulamasi:
         ).grid(row=0, column=0, sticky="sew")
 
     def _calisma_alani_kur(self) -> None:
-        govde = ctk.CTkFrame(self.root, fg_color=RENK["bg"])
+        govde = ctk.CTkScrollableFrame(self.root, fg_color=RENK["bg"])
         govde.grid(row=1, column=0, sticky="nsew", padx=28, pady=22)
-        pencere = "--pencere" in sys.argv
-        govde.grid_columnconfigure(0, weight=3, minsize=390 if pencere else 620)
-        govde.grid_columnconfigure(1, weight=1, minsize=190 if pencere else 300)
-        govde.grid_rowconfigure(0, weight=1)
+        self.govde = govde
+        self._dar_duzen = None
 
         ana = ctk.CTkFrame(
             govde, fg_color=RENK["panel"], corner_radius=12,
             border_width=1, border_color=RENK["border"],
         )
-        ana.grid(row=0, column=0, sticky="nsew", padx=(0, 14))
+        self.ana_panel = ana
         ana.grid_columnconfigure(0, weight=1)
 
         yan = ctk.CTkFrame(
             govde, fg_color=RENK["panel"], corner_radius=12,
             border_width=1, border_color=RENK["border"],
         )
-        yan.grid(row=0, column=1, sticky="nsew", padx=(14, 0))
+        self.yan_panel = yan
         yan.grid_columnconfigure(0, weight=1)
 
         self._ana_panel_kur(ana)
         self._yan_panel_kur(yan)
+        self.root.bind("<Configure>", self._pencere_yeniden_boyutlandi, add="+")
+        self._pencere_yeniden_boyutlandi()
+
+    def _pencere_yeniden_boyutlandi(self, event=None) -> None:
+        if event is not None and event.widget is not self.root:
+            return
+        dar = self.root.winfo_width() < 1050
+        if self.root.winfo_width() < 650:
+            self.marka_alani.grid_remove()
+            self.saat_etiketi.pack_forget()
+            self.baglanti_etiketi.pack_forget()
+        elif not self.marka_alani.winfo_manager():
+            self.marka_alani.grid()
+            self.saat_etiketi.pack(side="right")
+            self.baglanti_etiketi.pack(side="right", padx=(0, 20))
+        if dar == self._dar_duzen:
+            return
+        self._dar_duzen = dar
+        self.govde.grid_columnconfigure(0, weight=1, minsize=0)
+        self.govde.grid_columnconfigure(1, weight=0 if dar else 1, minsize=0)
+        if dar:
+            self.ana_panel.grid(row=0, column=0, sticky="ew", padx=0, pady=(0, 14))
+            self.yan_panel.grid(row=1, column=0, sticky="ew", padx=0)
+        else:
+            self.ana_panel.grid(row=0, column=0, sticky="nsew", padx=(0, 14), pady=0)
+            self.yan_panel.grid(row=0, column=1, sticky="nsew", padx=(14, 0))
+
+    def _ayarlar_ac(self) -> None:
+        if getattr(self, "_ayar_penceresi", None) is not None and self._ayar_penceresi.winfo_exists():
+            self._ayar_penceresi.lift()
+            return
+        pencere = ctk.CTkToplevel(self.root)
+        self._ayar_penceresi = pencere
+        pencere.title("Görünüm ayarları")
+        pencere.geometry("500x420")
+        pencere.transient(self.root)
+        pencere.configure(fg_color=RENK["bg"])
+        ctk.CTkLabel(pencere, text="Görünüm ayarları", font=YAZI["bolum"],
+                     text_color=RENK["text"]).pack(anchor="w", padx=24, pady=(20, 8))
+        ctk.CTkLabel(pencere, text="Pencere boyutu", font=YAZI["govde"],
+                     text_color=RENK["text"]).pack(anchor="w", padx=24)
+        boyut = ctk.CTkComboBox(pencere, values=list(PENCERE_BOYUTLARI), state="readonly", width=300)
+        boyut.set(self.pencere_boyutu)
+        boyut.pack(anchor="w", padx=24, pady=(4, 12))
+        ctk.CTkLabel(pencere, text="Yazı ve arayüz boyutu", font=YAZI["govde"],
+                     text_color=RENK["text"]).pack(anchor="w", padx=24)
+        olcek = ctk.CTkComboBox(pencere, values=list(YAZI_OLCEKLERI), state="readonly", width=300)
+        olcek.set(self.yazi_olcegi)
+        olcek.pack(anchor="w", padx=24, pady=(4, 8))
+        ctk.CTkLabel(pencere, text="Pencere boyutu değişir; Windows ekran çözünürlüğü değişmez.",
+                     font=YAZI["kucuk"], text_color=RENK["muted"], wraplength=360).pack(padx=24)
+
+        def uygula():
+            self.pencere_boyutu = boyut.get()
+            self.yazi_olcegi = olcek.get()
+            ctk.set_widget_scaling(YAZI_OLCEKLERI[self.yazi_olcegi])
+            en, yukseklik = pencere_boyutu_hesapla(
+                self.pencere_boyutu, self.root.winfo_screenwidth(), self.root.winfo_screenheight()
+            )
+            self.root.attributes("-fullscreen", False)
+            self.root.geometry(f"{en}x{yukseklik}+0+0")
+            gorunum_ayari_kaydet(self.pencere_boyutu, self.yazi_olcegi)
+            pencere.destroy()
+
+        ctk.CTkButton(pencere, text="Uygula", command=uygula,
+                      fg_color=RENK["primary"], hover_color=RENK["primary_hover"]).pack(pady=14)
 
     def _ana_panel_kur(self, ana: ctk.CTkFrame) -> None:
         ana.grid_rowconfigure(2, weight=1)

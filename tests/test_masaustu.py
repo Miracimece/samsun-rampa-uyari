@@ -56,6 +56,24 @@ def test_bekleyen_tespit_yoksa_none_doner():
     assert bekleyen_tespit(loglar, "06 ABC 123") is None
 
 
+def test_pencere_boyutu_ekrani_asmaz():
+    hesapla = sofor_masaustu.pencere_boyutu_hesapla
+    assert hesapla("Yan yana (ekranın yarısı)", 1920, 1080) == (960, 1000)
+    assert hesapla("1920 × 1080", 1366, 768) == (1366, 688)
+    assert hesapla("Ekrana sığdır", 1280, 720) == (1280, 640)
+
+
+def test_gorunum_ayarlari_diger_tercihleri_korur(monkeypatch, tmp_path):
+    monkeypatch.setattr(sofor_masaustu, "CONFIG_YOLU", tmp_path / "config.json")
+    ayar_kaydet(7)
+    ses_acik_kaydet(False)
+    sofor_masaustu.gorunum_ayari_kaydet("1024 × 768", "%110")
+    assert ayar_yukle() == 7
+    assert ses_acik_yukle() is False
+    assert sofor_masaustu._ayar_verisi()["PencereBoyutu"] == "1024 × 768"
+    assert sofor_masaustu._ayar_verisi()["YaziOlcegi"] == "%110"
+
+
 def test_sunumda_eski_canik_talebi_yeni_turkis_talebine_karismaz(monkeypatch):
     eski = {"LogID": 118, "Plaka": "55 SBB 011", "OnayDurumu": 0, "DurakAdi": "Canik Belediyesi"}
     yeni = {"LogID": 140, "Plaka": "55 SBB 011", "OnayDurumu": 0, "DurakAdi": "Türkiş"}
