@@ -22,6 +22,9 @@
    Diğer ekranlarda eski talepler görünmeye devam edebilir.
 4. Sesli uyarı ve video sesini hoparlörden önceden kontrol edin. Web panelinde
    ses varsayılan olarak kapalı olabilir; düğmeyle açın.
+5. 8000 portunda başka bir uygulama varsa, yalnızca başka bir Rampa backend'i
+   olmadığına eminseniz açılan onay penceresinde devam edin. Diğer uygulama
+   kapatılmaz. Rampa backend'i zaten çalışıyorsa ikinci örnek başlatılmaz.
 
 ## Gösterim sırası
 
@@ -42,6 +45,8 @@
 - Bu sürüm prototiptir; kimlik doğrulama ve gerçek saha güvenlik
   entegrasyonu henüz yoktur.
 - Videodan yapılan tespit gerçek yolcu/saha tespiti değildir.
+- Web yazı tipleri ve simgeleri yereldir; resmî SAMULAŞ bağlantısını açmak
+  ise internet gerektirir.
 
 ## Son kontrol sonuçları
 

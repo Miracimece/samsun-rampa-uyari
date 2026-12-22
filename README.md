@@ -155,6 +155,10 @@ Eğitim çıktıları (`yolo/runs/`), yedek model ağırlıkları, yerel loglar 
 
 Model, açık lisanslı görsel setleriyle eğitildi: wheelchair-stroller (CC BY 4.0), shopping-cart (CC BY 4.0), mobility-scooter (Public Domain), walker (CC BY 4.0). SAMULAŞ hat/güzergâh verisi kurumun açık API'sinden alınır.
 
+Web fontları `backend/static/fonts/` içinde yereldir: Plus Jakarta Sans ve
+JetBrains Mono SIL Open Font License, Material Icons Round Apache License 2.0
+ile dağıtılır. Lisans metinleri aynı klasördedir.
+
 ## Kapsam ve Sınırlar
 
 - Fiziksel rampa donanımı yoktur; rampa hareketi simüle edilir.

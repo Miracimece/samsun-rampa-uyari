@@ -24,6 +24,42 @@ PORT = 8015
 URL = f"http://127.0.0.1:{PORT}"
 
 
+def port_8000_kontrol():
+    """Mevcut rampa backend'ini engelle; bilinmeyen servisi kapatma veya varsayma."""
+    with socket.socket() as kontrol:
+        kontrol.settimeout(1)
+        if kontrol.connect_ex(("127.0.0.1", 8000)) != 0:
+            return
+    try:
+        spec = requests.get("http://127.0.0.1:8000/openapi.json", timeout=2)
+        if spec.ok and spec.json().get("info", {}).get("title") == "Rampa Uyarı Sistemi API":
+            raise RuntimeError("8000 portunda Rampa backend'i zaten çalışıyor. "
+                               "Aynı veritabanına ikinci backend başlatılmadı.")
+        kayitlar = requests.get("http://127.0.0.1:8000/api/son-tespitler", timeout=2)
+        if kayitlar.ok and isinstance(kayitlar.json(), list):
+            raise RuntimeError("8000 portunda olası bir Rampa backend'i var. "
+                               "İkinci backend başlatılmadı.")
+    except (requests.RequestException, ValueError) as exc:
+        raise RuntimeError("8000 portundaki servis güvenle tanımlanamadı; "
+                           "ikinci backend başlatılmadı.") from exc
+
+    from tkinter import Tk, messagebox
+    root = Tk()
+    root.withdraw()
+    try:
+        devam = messagebox.askyesno(
+            "8000 portu kullanılıyor",
+            "8000 portunda başka bir uygulama var. Bu uygulama kapatılmayacak.\n\n"
+            "Bu servisin başka bir Rampa backend'i olmadığından emin misiniz?\n"
+            "Eminseniz sunumu 8015 portunda başlatabilirsiniz.",
+            parent=root,
+        )
+    finally:
+        root.destroy()
+    if not devam:
+        raise RuntimeError("Sunum iptal edildi; diğer uygulamaya dokunulmadı.")
+
+
 def ekran_duzeni_sec():
     import customtkinter as ctk
 
@@ -109,10 +145,7 @@ def main():
     subprocess.run([sys.executable, "-c", "import uvicorn,cv2,customtkinter,ultralytics"], check=True)
     with socket.socket() as kontrol:
         kontrol.bind(('127.0.0.1', PORT))
-    with socket.socket() as kontrol:
-        kontrol.settimeout(1)
-        if kontrol.connect_ex(("127.0.0.1", 8000)) == 0:
-            raise RuntimeError("8000 portu açık. İkinci backend başlatılmadı.")
+    port_8000_kontrol()
     arac, son_log_id = hazirla()
     pencere_modu = ekran_duzeni_sec()
     if pencere_modu is None:

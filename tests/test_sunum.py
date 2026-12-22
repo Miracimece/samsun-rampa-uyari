@@ -1,8 +1,80 @@
 """Yerel video ve gerçek modelle prova. SQL Server'a yazmaz."""
 import os
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
+
+
+def test_port_8000_mevcut_rampa_backendini_engeller(monkeypatch):
+    from scripts import sunum
+
+    class Soket:
+        def __enter__(self): return self
+        def __exit__(self, *args): pass
+        def settimeout(self, value): pass
+        def connect_ex(self, adres): return 0
+
+    monkeypatch.setattr(sunum.socket, "socket", lambda: Soket())
+    monkeypatch.setattr(sunum.requests, "get", lambda *a, **k: SimpleNamespace(
+        ok=True, json=lambda: {"info": {"title": "Rampa Uyarı Sistemi API"}}
+    ))
+    with pytest.raises(RuntimeError, match="zaten çalışıyor"):
+        sunum.port_8000_kontrol()
+
+
+def test_port_8000_baska_servis_icin_onay_ister(monkeypatch):
+    import tkinter
+    from tkinter import messagebox
+    from scripts import sunum
+
+    class Soket:
+        def __enter__(self): return self
+        def __exit__(self, *args): pass
+        def settimeout(self, value): pass
+        def connect_ex(self, adres): return 0
+
+    class Pencere:
+        def withdraw(self): pass
+        def destroy(self): pass
+
+    monkeypatch.setattr(sunum.socket, "socket", lambda: Soket())
+    monkeypatch.setattr(sunum.requests, "get", lambda *a, **k: SimpleNamespace(ok=False))
+    monkeypatch.setattr(tkinter, "Tk", Pencere)
+    monkeypatch.setattr(messagebox, "askyesno", lambda *a, **k: True)
+    assert sunum.port_8000_kontrol() is None
+    monkeypatch.setattr(messagebox, "askyesno", lambda *a, **k: False)
+    with pytest.raises(RuntimeError, match="iptal edildi"):
+        sunum.port_8000_kontrol()
+
+
+def test_port_8000_erisilemeyen_servis_icin_guvenli_durur(monkeypatch):
+    import requests
+    from scripts import sunum
+
+    class Soket:
+        def __enter__(self): return self
+        def __exit__(self, *args): pass
+        def settimeout(self, value): pass
+        def connect_ex(self, adres): return 0
+
+    def hatali_istek(*args, **kwargs):
+        raise requests.Timeout()
+
+    monkeypatch.setattr(sunum.socket, "socket", lambda: Soket())
+    monkeypatch.setattr(sunum.requests, "get", hatali_istek)
+    with pytest.raises(RuntimeError, match="güvenle tanımlanamadı"):
+        sunum.port_8000_kontrol()
+
+
+def test_yerel_fontlar_ve_tum_sayfalar(client):
+    for yol in ["/", "/sofor", "/rapor", "/simulasyon"]:
+        cevap = client.get(yol)
+        assert cevap.status_code == 200
+        assert "/static/fonts/fonts.css" in cevap.text
+        assert "fonts.googleapis.com" not in cevap.text
+    for ad in ["fonts.css", "PlusJakartaSans.ttf", "JetBrainsMono.ttf", "MaterialIconsRound.otf"]:
+        assert client.get("/static/fonts/" + ad).status_code == 200
 
 
 def test_ekran_duzeni_secimi(monkeypatch):

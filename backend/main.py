@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 import pyodbc
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from fastapi.responses import (
     HTMLResponse,
     JSONResponse,
@@ -103,6 +104,7 @@ app = FastAPI(
 )
 
 app.include_router(simulation_router)
+app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 
 class DurakSecimi(BaseModel):
     DurakID: int = Field(gt=0, le=2147483647, strict=True)
