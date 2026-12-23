@@ -151,7 +151,9 @@ def main():
     if pencere_modu is None:
         print("Sunum iptal edildi.")
         return
-    server = uvicorn.Server(uvicorn.Config("main:app", host="127.0.0.1", port=PORT))
+    from main import app
+    app.state.sunum_baglami = {"OtobusID": arac, "BaslangicLogID": son_log_id}
+    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=PORT))
     sunucu = threading.Thread(target=server.run, daemon=True)
     sunucu.start()
     try:

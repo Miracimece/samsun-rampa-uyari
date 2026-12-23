@@ -22,10 +22,10 @@ test('Panel eski bekleyeni bulur, mükerrer uyarmaz ve araç kararlarını ayır
     const olay = {}, ses = [];
     const rows = [{LogID:15, OnayDurumu:1}, {LogID:12, OnayDurumu:0}];
     const p = ekran('panel', 'async function loglariGetir', 'async function tespitGonder', {
-        panelSira:0, bekleyenKimlikler:new Set(), sonKarar:null, sonLoglar:[],
+        panelSira:0, panelBaglamAnahtari:null, bekleyenKimlikler:new Set(), sonKarar:null, sonLoglar:[],
         EventSource:class { addEventListener(k, v) { olay[k] = v; } },
         sesliUyariCal:t=>ses.push(t.LogID), bildirimGoster(){}, bipCal(){},
-        fetch:async url=>({ok:true, json:async()=>url.includes('sayisi') ? {toplam:rows.length}
+        fetch:async url=>({ok:true, json:async()=>url.includes('sunum-baglami') ? null : url.includes('sayisi') ? {toplam:rows.length}
             : url.includes('bekleyen') ? rows.filter(t=>!t.OnayDurumu) : rows})
     });
     p.canliBaglantiyiBaslat();
@@ -71,12 +71,63 @@ test('Panel eski taleplerin sesini yeni durakla karıştırmaz', async () => {
         {LogID: 12, DurakAdi: 'Canik Belediyesi', Plaka: '55 A', OnayDurumu: 0}
     ];
     const p = ekran('panel', 'async function loglariGetir', 'async function tespitGonder', {
-        panelSira: 0, bekleyenKimlikler: new Set(), sonKarar: null, sonLoglar: [],
+        panelSira: 0, panelBaglamAnahtari:null, bekleyenKimlikler: new Set(), sonKarar: null, sonLoglar: [],
         sesliUyariCal: t => ses.push(t.DurakAdi), bildirimGoster(){}, bipCal(){},
-        fetch: async url => ({ok:true, json:async()=>url.includes('sayisi') ? {toplam:2} : rows})
+        fetch: async url => ({ok:true, json:async()=>url.includes('sunum-baglami') ? null : url.includes('sayisi') ? {toplam:2} : rows})
     });
     await p.loglariGetir();
     assert.deepEqual(ses, ['Türkiye']);
+});
+
+test('Sunum paneli masaüstü aracı ve başlangıç sınırını izler', async () => {
+    const olay = {}, ses = [];
+    let baglam = {OtobusID: 1, BaslangicLogID: 150};
+    const eski = {LogID:142, OtobusID:10, DurakAdi:'Canik Belediyesi', Plaka:'55 SBB 107', OnayDurumu:0};
+    const yeni = {LogID:151, OtobusID:1, DurakAdi:'Türkiş', Plaka:'55 SBB 011', OnayDurumu:0};
+    let rows = [eski];
+    const p = ekran('panel', 'async function loglariGetir', 'async function tespitGonder', {
+        panelSira:0, panelBaglamAnahtari:null, bekleyenKimlikler:new Set(), sonKarar:null, sonLoglar:[],
+        EventSource:class { addEventListener(k,v) { olay[k]=v; } },
+        sesliUyariCal:t=>ses.push(t.LogID), bildirimGoster(){}, bipCal(){},
+        fetch:async url=>({ok:true,json:async()=>{
+            if (url.includes('sunum-baglami')) return baglam;
+            if (url.includes('sayisi')) return {toplam:rows.length};
+            if (url.includes('otobus_id=')) return rows.filter(x=>x.OtobusID === Number(url.split('otobus_id=')[1]) && x.OnayDurumu===0);
+            if (url.includes('bekleyen')) return rows.filter(x=>x.OnayDurumu===0);
+            return rows;
+        }})
+    });
+    p.canliBaglantiyiBaslat();
+    await p.loglariGetir();
+    assert.equal(p.eleman.statusTitle.textContent, 'SEÇİLİ ARAÇTA YENİ TALEP YOK');
+    assert.match(p.eleman.statusDesc.textContent, /bekleyen kayıtlar: 1/);
+    assert.deepEqual(ses, []);
+    rows.unshift(yeni);
+    await olay.tespit();
+    assert.match(p.eleman.statusDesc.innerHTML, /Türkiş/);
+    assert.deepEqual(ses, [151]);
+    yeni.OnayDurumu = 1;
+    olay.onay({data:JSON.stringify({LogID:151, OnayDurumu:1})});
+    await p.loglariGetir();
+    baglam = {OtobusID:10, BaslangicLogID:150};
+    await olay.sunum_baglami();
+    assert.equal(p.eleman.statusTitle.textContent, 'SEÇİLİ ARAÇTA YENİ TALEP YOK');
+    assert.deepEqual(ses, [151]);
+    rows.unshift({LogID:152, OtobusID:10, DurakAdi:'Atakum', Plaka:'55 SBB 107', OnayDurumu:0});
+    await olay.tespit();
+    assert.match(p.eleman.statusDesc.innerHTML, /Atakum/);
+    assert.deepEqual(ses, [151, 152]);
+});
+
+test('Sunum durumu okunamazsa eski uyarıyı doğrulanmış gibi göstermez', async () => {
+    const p = ekran('panel', 'async function loglariGetir', 'async function tespitGonder', {
+        panelSira:0, panelBaglamAnahtari:null, bekleyenKimlikler:new Set(), sonKarar:null, sonLoglar:[],
+        console:{error(){}}, sesliUyariCal(){}, bildirimGoster(){}, bipCal(){},
+        fetch:async url=>({ok:!url.includes('sunum-baglami'),json:async()=>[]})
+    });
+    await p.loglariGetir();
+    assert.equal(p.eleman.statusTitle.textContent, 'TALEP DURUMU ALINAMADI');
+    assert.equal(p.eleman.statusBadge.textContent, 'BAĞLANTI HATASI');
 });
 
 test('Yeni konuşma önceki zamanlanmış durağın sesini iptal eder', () => {

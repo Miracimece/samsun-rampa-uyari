@@ -98,6 +98,27 @@ def test_sunumda_eski_canik_talebi_yeni_turkis_talebine_karismaz(monkeypatch):
     assert bekleyen_tespit([eski], "55 SBB 011")["DurakAdi"] == "Canik Belediyesi"
 
 
+def test_sunum_arac_secimi_panele_bildirilir(monkeypatch):
+    import queue
+    import threading
+    cagrilar = []
+
+    class AnindaThread:
+        def __init__(self, target, daemon): self.target = target
+        def start(self): self.target()
+
+    monkeypatch.setattr(sofor_masaustu.threading, "Thread", AnindaThread)
+    monkeypatch.setattr(sofor_masaustu.requests, "put", lambda url, json, timeout:
+                        (cagrilar.append((url, json)) or
+                         SimpleNamespace(raise_for_status=lambda: None)))
+    uygulama = SimpleNamespace(secili_id=10, _sunum_esitle_kilidi=threading.Lock(),
+                               kuyruk=queue.Queue())
+    SoforUygulamasi._sunum_aracini_esitle(uygulama)
+    assert cagrilar[0][0].endswith("/api/sunum-baglami/arac")
+    assert cagrilar[0][1] == {"OtobusID": 10}
+    assert uygulama.kuyruk.get_nowait() == ("sunum_esitle_ok", 10)
+
+
 def test_sse_olay_ayristir():
     olay, veri = olay_ayristir(
         ["event: tespit", 'data: {"LogID": 7, "OtobusID": 1}']

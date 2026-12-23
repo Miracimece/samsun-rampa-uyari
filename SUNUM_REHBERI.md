@@ -19,7 +19,9 @@
 3. **Önemli:** Sunum başlatıcısı, masaüstü ekranında yalnızca başlatma
    sonrasındaki yeni talepleri gösterir. Önceden bekleyen talepler silinmez,
    değiştirilmez; bu yüzden bu mod gerçek operasyon için kullanılmamalıdır.
-   Diğer ekranlarda eski talepler görünmeye devam edebilir.
+   Panelin üst uyarısı da masaüstünde seçili aracı ve aynı başlangıç sınırını
+   izler. Eski veya başka araçlara ait bekleyen kayıt sayısı panelde belirtilir;
+   kayıtlar listede ve raporlarda korunur.
 4. Sesli uyarı ve video sesini hoparlörden önceden kontrol edin. Web panelinde
    ses varsayılan olarak kapalı olabilir; düğmeyle açın.
 5. 8000 portunda başka bir uygulama varsa, yalnızca başka bir Rampa backend'i

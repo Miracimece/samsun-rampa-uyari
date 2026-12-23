@@ -475,6 +475,7 @@ class SoforUygulamasi:
         self.duraklar: dict[str, int] = {}
         self._durak_kayit_sirasi = 0
         self._durak_kaydediliyor = False
+        self._sunum_esitle_kilidi = threading.Lock()
         self.secenekler: dict[str, int] = {}
         self.secili_id = int(os.getenv("SUNUM_OTOBUS_ID") or ayar_yukle())
         self.aktif_log: dict[str, Any] | None = None
@@ -1366,6 +1367,8 @@ class SoforUygulamasi:
         threading.Thread(target=getir, daemon=True).start()
 
     def _yenile(self):
+        if SUNUM_BASLANGIC_LOG_ID is not None:
+            self._sunum_aracini_esitle()
         if not self.otobusler:
             self._baslangic()
         elif not self.islem_devamda:
@@ -1415,6 +1418,8 @@ class SoforUygulamasi:
             self._bos_duruma_don()
             self.islem_devamda = False
         self.secili_id = self.secenekler[secili]
+        if SUNUM_BASLANGIC_LOG_ID is not None:
+            self._sunum_aracini_esitle()
         if not os.getenv("SUNUM_OTOBUS_ID"):
             ayar_kaydet(self.secili_id)
         self.arac_durum.configure(text=secili, text_color=RENK["text"])
@@ -1422,6 +1427,24 @@ class SoforUygulamasi:
             self._bos_duruma_don()
 
         self._bekleyenleri_yukle()
+
+    def _sunum_aracini_esitle(self) -> None:
+        arac = self.secili_id
+
+        def gonder():
+            with self._sunum_esitle_kilidi:
+                if arac != self.secili_id:
+                    return
+                try:
+                    cevap = requests.put(API_URL + "/api/sunum-baglami/arac",
+                                         json={"OtobusID": arac}, timeout=5)
+                    cevap.raise_for_status()
+                    self.kuyruk.put(("sunum_esitle_ok", arac))
+                except requests.RequestException:
+                    logger.warning("Sunum araç seçimi eşitlenemedi", exc_info=True)
+                    self.kuyruk.put(("sunum_esitle_hatasi", arac))
+
+        threading.Thread(target=gonder, daemon=True).start()
 
     def _bekleyenleri_yukle(self, yedek=None) -> None:
         arac = self.secili_id
@@ -1499,6 +1522,16 @@ class SoforUygulamasi:
                     self.durak_combo.configure(state="disabled")
             elif olay == "durak_hatasi":
                 self.video_bilgi.configure(text=veri, text_color=RENK["red"])
+            elif olay == "sunum_esitle_hatasi":
+                if veri == self.secili_id:
+                    self.baglanti_etiketi.configure(text="Araç eşitlenemedi",
+                                                   text_color=RENK["red"],
+                                                   fg_color=RENK["red_light"])
+            elif olay == "sunum_esitle_ok":
+                if veri == self.secili_id and self.baglanti_etiketi.cget("text") == "Araç eşitlenemedi":
+                    self.baglanti_etiketi.configure(text="Canlı",
+                                                   text_color=RENK["green"],
+                                                   fg_color=RENK["green_light"])
             elif olay == "karar":
                 self._karar_sonucu(*veri)
             elif olay == "baglanti":

@@ -122,6 +122,24 @@ def test_ortak_durak_secimi_dogrulanir(client):
     assert client.get("/api/secili-durak").json() == {"DurakID": 4}
 
 
+def test_sunum_baglami_arac_secimini_ve_baslangic_sinirini_korur(client, monkeypatch):
+    from main import app
+    import olay_bus
+
+    olaylar = []
+    monkeypatch.setattr(olay_bus, "yayinla", lambda tur, veri: olaylar.append((tur, veri)))
+    monkeypatch.setattr(app.state, "sunum_baglami", None, raising=False)
+    assert client.get("/api/sunum-baglami").json() is None
+    assert client.put("/api/sunum-baglami/arac", json={"OtobusID": 1}).status_code == 409
+    app.state.sunum_baglami = {"OtobusID": 1, "BaslangicLogID": 150}
+    assert client.put("/api/sunum-baglami/arac", json={"OtobusID": 999}).status_code == 404
+    assert client.get("/api/sunum-baglami").json() == {"OtobusID": 1, "BaslangicLogID": 150}
+    assert client.put("/api/sunum-baglami/arac", json={"OtobusID": 2}).json() == {
+        "OtobusID": 2, "BaslangicLogID": 150
+    }
+    assert olaylar == [("sunum_baglami", {"OtobusID": 2, "BaslangicLogID": 150})]
+
+
 @pytest.mark.skipif(not os.getenv("PROVA_VIDEO"), reason="Prova için PROVA_VIDEO belirtin")
 def test_sunum_video_onay(client):
     import cv2

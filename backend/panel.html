@@ -1154,6 +1154,7 @@
     
     <script>
         let panelSira = 0;
+        let panelBaglamAnahtari = null;
         let bekleyenKimlikler = new Set();
         let sonKarar = null;
         let sonLoglar = [];
@@ -1366,30 +1367,49 @@
         async function loglariGetir() {
             const sira = ++panelSira;
             try {
-                const [loglar, bekleyen, sayi] = await Promise.all([
-                    '/api/son-tespitler', '/api/son-tespitler?bekleyen=true', '/api/tespit-sayisi'
+                const [loglar, tumBekleyen, sayi, baglam] = await Promise.all([
+                    '/api/son-tespitler', '/api/son-tespitler?bekleyen=true', '/api/tespit-sayisi',
+                    '/api/sunum-baglami'
                 ].map(async url => {
                     const r = await fetch(url);
                     if (!r.ok) throw new Error('Panel verisi alınamadı');
                     return r.json();
                 }));
+                let bekleyen = tumBekleyen;
+                if (baglam) {
+                    const r = await fetch('/api/son-tespitler?bekleyen=true&otobus_id=' +
+                                          encodeURIComponent(baglam.OtobusID));
+                    if (!r.ok) throw new Error('Seçili aracın talepleri alınamadı');
+                    bekleyen = (await r.json()).filter(t => Number(t.LogID) > baglam.BaslangicLogID);
+                }
                 if (sira !== panelSira) return;
+                const baglamAnahtari = baglam ? `${baglam.OtobusID}:${baglam.BaslangicLogID}` : 'genel';
+                if (panelBaglamAnahtari !== null && panelBaglamAnahtari !== baglamAnahtari) {
+                    bekleyenKimlikler = new Set();
+                    sonKarar = null;
+                }
+                panelBaglamAnahtari = baglamAnahtari;
                 sonLoglar = loglar;
                 document.getElementById('metricToplam').textContent = sayi.toplam;
                 const yeni = bekleyen.filter(t => !bekleyenKimlikler.has(t.LogID));
                 if (bekleyen.length) {
-                    rampaUyariModunaGec(bekleyen[0], bekleyen.length);
+                    rampaUyariModunaGec(bekleyen[0], bekleyen.length, !!baglam,
+                                       Math.max(0, tumBekleyen.length - bekleyen.length));
                     for (const t of yeni.reverse()) {
                         bildirimGoster('danger', 'Rampa Talebi', t.DurakAdi + ' - ' + t.Plaka);
                     }
                     if (yeni.length) sesliUyariCal(bekleyen[0]);
                 } else if (sonKarar) {
                     onaySonucuGoster(sonKarar);
-                } else if (bekleyenKimlikler.size) {
+                } else if (baglam || bekleyenKimlikler.size) {
                     document.getElementById('statusBanner').className = 'status-banner';
-                    document.getElementById('statusTitle').textContent = 'Bekleyen talep yok';
-                    for (const id of ['statusDesc','statusBadge','statusIcon'])
-                        document.getElementById(id).textContent = '';
+                    document.getElementById('statusTitle').textContent = baglam
+                        ? 'SEÇİLİ ARAÇTA YENİ TALEP YOK' : 'Bekleyen talep yok';
+                    document.getElementById('statusDesc').textContent = baglam
+                        ? `Sunum başlangıcından sonraki seçili araç talepleri gösteriliyor. Diğer veya eski bekleyen kayıtlar: ${tumBekleyen.length}.`
+                        : '';
+                    document.getElementById('statusBadge').textContent = baglam ? 'SUNUM · SEÇİLİ ARAÇ' : '';
+                    document.getElementById('statusIcon').textContent = '';
                 }
                 sonKarar = null;
                 bekleyenKimlikler = new Set(bekleyen.map(t => t.LogID));
@@ -1460,10 +1480,17 @@
                 }).join('');
             } catch (err) {
                 console.error("Loglar getirilemedi:", err);
+                if (sira === panelSira) {
+                    document.getElementById('statusBanner').className = 'status-banner';
+                    document.getElementById('statusTitle').textContent = 'TALEP DURUMU ALINAMADI';
+                    document.getElementById('statusDesc').textContent = 'Bağlantıyı kontrol edin; durum henüz doğrulanamadı.';
+                    document.getElementById('statusBadge').textContent = 'BAĞLANTI HATASI';
+                    document.getElementById('statusIcon').textContent = '';
+                }
             }
         }
 
-        function rampaUyariModunaGec(tespit, adet) {
+        function rampaUyariModunaGec(tespit, adet, sunum = false, diger = 0) {
             const banner = document.getElementById('statusBanner');
             const icon = document.getElementById('statusIcon');
             const title = document.getElementById('statusTitle');
@@ -1475,7 +1502,8 @@
             title.textContent = ({2:'SİMÜLASYON',3:'MANUEL TEST',4:'VİDEO TESTİ'})[tespit.Kaynak]
                 || 'DİKKAT: ENGELLİ YOLCU BEKLİYOR!';
             desc.innerHTML = `<strong>${tespit.DurakAdi}</strong> durağında tekerlekli sandalye tespit edildi. <strong>${tespit.Plaka}</strong> için rampa talebi oluşturuldu; onay işlemi şoför ekranında yapılır.`;
-            badge.textContent = adet + ' TALEP BEKLİYOR';
+            if (sunum && diger) desc.innerHTML += ` Sunum kapsamı dışında ${diger} bekleyen kayıt daha var.`;
+            badge.textContent = adet + (sunum ? ' TALEP · SEÇİLİ ARAÇ' : ' TALEP BEKLİYOR');
         }
 
         function onaySonucuGoster(sonuc) {
@@ -1518,6 +1546,7 @@
                 loglariGetir().catch(err => console.error('İlk senkronizasyon başarısız:', err));
             });
             sse.addEventListener('tespit', loglariGetir);
+            sse.addEventListener('sunum_baglami', loglariGetir);
             sse.addEventListener('onay', olay => {
                 const karar = JSON.parse(olay.data);
                 if (bekleyenKimlikler.has(karar.LogID)) sonKarar = karar;

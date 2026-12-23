@@ -110,6 +110,35 @@ class DurakSecimi(BaseModel):
     DurakID: int = Field(gt=0, le=2147483647, strict=True)
 
 
+class SunumAracSecimi(BaseModel):
+    OtobusID: int = Field(gt=0, le=2147483647, strict=True)
+
+
+@app.get("/api/sunum-baglami")
+def sunum_baglami_getir():
+    return getattr(app.state, "sunum_baglami", None)
+
+
+@app.put("/api/sunum-baglami/arac")
+def sunum_araci_degistir(secim: SunumAracSecimi, conn=Depends(get_db)):
+    baglam = getattr(app.state, "sunum_baglami", None)
+    if baglam is None:
+        raise HTTPException(status_code=409, detail="Sunum modu etkin değil.")
+    cursor = conn.cursor()
+    try:
+        cursor.execute("SELECT COUNT(*) FROM Otobusler WHERE OtobusID = ?", secim.OtobusID)
+        if not cursor.fetchone()[0]:
+            raise HTTPException(status_code=404, detail="Araç bulunamadı.")
+        if baglam["OtobusID"] == secim.OtobusID:
+            return baglam
+        yeni = {**baglam, "OtobusID": secim.OtobusID}
+        app.state.sunum_baglami = yeni
+        olay_bus.yayinla("sunum_baglami", yeni)
+        return yeni
+    finally:
+        cursor.close()
+
+
 @app.get("/api/secili-durak")
 def secili_durak_getir():
     return {"DurakID": getattr(app.state, "secili_durak_id", None)}
